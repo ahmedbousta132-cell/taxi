@@ -10,6 +10,124 @@ class HomeScreen extends StatelessWidget {
 
   final AppController controller;
 
+  void _openAllCommunesSheet(BuildContext context) {
+    final p = controller.palette;
+    final s = controller.strings;
+    String query = '';
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: p.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final filtered = TaxiData.allCommunes.where((c) {
+            if (query.trim().isEmpty) return true;
+            return c.name.toLowerCase().contains(query.toLowerCase().trim());
+          }).toList();
+
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.78,
+            minChildSize: 0.45,
+            maxChildSize: 0.92,
+            builder: (_, scrollCtrl) => Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: p.border,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    s.nearbyTitle,
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w900,
+                      color: p.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    onChanged: (v) => setModalState(() => query = v),
+                    style: TextStyle(color: p.textPrimary, fontSize: 14),
+                    decoration: InputDecoration(
+                      hintText: s.searchTownHint,
+                      prefixIcon: Icon(Icons.search_rounded, color: p.primary),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: ListView.separated(
+                      controller: scrollCtrl,
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, _) =>
+                          Divider(color: p.border, height: 1),
+                      itemBuilder: (_, i) {
+                        final town = filtered[i];
+                        final isAirport = town.name == 'Genève Aéroport';
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 2),
+                          leading: Icon(
+                            isAirport
+                                ? Icons.flight_takeoff_rounded
+                                : Icons.location_on_rounded,
+                            color: p.primary,
+                          ),
+                          title: Text(
+                            town.name,
+                            style: TextStyle(
+                              color: p.textPrimary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14.5,
+                            ),
+                          ),
+                          subtitle: Text(
+                            isAirport
+                                ? s.t('Transferts privés depuis GVA',
+                                    'Private transfers from GVA')
+                                : '${s.fromPrice} ${town.gvaPriceChf} CHF → GVA',
+                            style: TextStyle(color: p.textMuted, fontSize: 12),
+                          ),
+                          trailing: Icon(Icons.arrow_forward_ios_rounded,
+                              size: 14, color: p.textMuted),
+                          onTap: () {
+                            Navigator.of(ctx).pop();
+                            controller.jumpToBooking(
+                              pickupCity: town.name,
+                              destination: isAirport
+                                  ? 'Nyon'
+                                  : 'Aéroport de Genève (GVA)',
+                              notes: isAirport
+                                  ? 'Transfert depuis Genève Aéroport'
+                                  : 'Forfait ${town.name} → GVA (dès ${town.gvaPriceChf} CHF)',
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = controller.palette;
@@ -19,7 +137,7 @@ class HomeScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
       children: [
-        // 1. Signature Brand Hero Card (City Taxis Noir-Gold / Taxi Drive Ivory-Navy-Amber)
+        // 1. City Taxis Signature Hero Card (adapts cleanly to Dark & Light Mode)
         _HeroCard(controller: controller),
         const SizedBox(height: 18),
 
@@ -54,15 +172,82 @@ class HomeScreen extends StatelessWidget {
               accentOverride: p.whatsappGreen,
               onTap: () => TaxiApiService.openWhatsApp(
                 isFr
-                    ? 'Bonjour ${p.name}, je souhaite réserver un taxi.'
-                    : 'Hello ${p.name}, I would like to book a taxi.',
+                    ? 'Bonjour City Taxis, je souhaite réserver un taxi.'
+                    : 'Hello City Taxis, I would like to book a taxi.',
               ),
             ),
           ],
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 22),
 
-        // 3. Fleet Showcase Carousel
+        // 3. Nearby — All 49 City Taxis Communes
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: _SectionHeader(
+                palette: p,
+                eyebrow: s.nearbyEyebrow,
+                title: s.nearbyTitle,
+              ),
+            ),
+            TextButton(
+              onPressed: () => _openAllCommunesSheet(context),
+              child: Text(
+                s.seeAllTowns,
+                style: TextStyle(
+                  color: p.primaryStrong,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12.5,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 44,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: 12,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, idx) {
+              final town = TaxiData.allCommunes[idx];
+              return ActionChip(
+                avatar: Icon(
+                  town.name == 'Genève Aéroport'
+                      ? Icons.flight_takeoff_rounded
+                      : Icons.location_on_rounded,
+                  size: 15,
+                  color: p.primaryStrong,
+                ),
+                label: Text(
+                  town.name,
+                  style: TextStyle(
+                    fontSize: 12.2,
+                    fontWeight: FontWeight.w700,
+                    color: p.textPrimary,
+                  ),
+                ),
+                backgroundColor: p.surface,
+                side: BorderSide(color: p.border),
+                onPressed: () {
+                  final isAir = town.name == 'Genève Aéroport';
+                  controller.jumpToBooking(
+                    pickupCity: town.name,
+                    destination: isAir ? 'Nyon' : 'Aéroport de Genève (GVA)',
+                    notes: isAir
+                        ? 'Transfert depuis Genève Aéroport'
+                        : 'Forfait ${town.name} → GVA (dès ${town.gvaPriceChf} CHF)',
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 22),
+
+        // 4. Fleet Showcase Carousel
         _SectionHeader(
           palette: p,
           eyebrow: s.fleetEyebrow,
@@ -98,7 +283,7 @@ class HomeScreen extends StatelessWidget {
         ),
         const SizedBox(height: 24),
 
-        // 4. Services Grid
+        // 5. Services Grid
         _SectionHeader(
           palette: p,
           eyebrow: s.servicesEyebrow,
@@ -174,7 +359,7 @@ class HomeScreen extends StatelessWidget {
         ),
         const SizedBox(height: 22),
 
-        // 5. Payment Methods Strip
+        // 6. Payment Methods Strip
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -204,7 +389,8 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 s.paymentsSub,
-                style: TextStyle(fontSize: 12.5, color: p.textMuted, height: 1.4),
+                style:
+                    TextStyle(fontSize: 12.5, color: p.textMuted, height: 1.4),
               ),
               const SizedBox(height: 12),
               Wrap(
@@ -219,8 +405,8 @@ class HomeScreen extends StatelessWidget {
                   'Facture Pro',
                 ].map((label) {
                   return Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       color: p.surfaceElevated,
                       borderRadius: BorderRadius.circular(9),
@@ -242,17 +428,11 @@ class HomeScreen extends StatelessWidget {
         ),
         const SizedBox(height: 22),
 
-        // 6. Client Reviews
-        Row(
-          children: [
-            Expanded(
-              child: _SectionHeader(
-                palette: p,
-                eyebrow: '4.9 ★ GOOGLE',
-                title: s.reviewsTitle,
-              ),
-            ),
-          ],
+        // 7. Client Reviews
+        _SectionHeader(
+          palette: p,
+          eyebrow: '4.9 ★ GOOGLE',
+          title: s.reviewsTitle,
         ),
         const SizedBox(height: 12),
         SizedBox(
@@ -313,7 +493,7 @@ class HomeScreen extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
-                        color: p.primary,
+                        color: p.primaryStrong,
                       ),
                     ),
                   ],
@@ -324,7 +504,7 @@ class HomeScreen extends StatelessWidget {
         ),
         const SizedBox(height: 22),
 
-        // 7. FAQ Accordion
+        // 8. FAQ Accordion
         _SectionHeader(
           palette: p,
           eyebrow: 'FAQ',
@@ -340,7 +520,8 @@ class HomeScreen extends StatelessWidget {
               border: Border.all(color: p.border),
             ),
             child: Theme(
-              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              data:
+                  Theme.of(context).copyWith(dividerColor: Colors.transparent),
               child: ExpansionTile(
                 tilePadding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
@@ -383,7 +564,7 @@ class _HeroCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = controller.palette;
     final s = controller.strings;
-    final isCity = controller.brand == TaxiBrand.cityTaxis;
+    final isDark = p.isDark;
 
     return Container(
       decoration: BoxDecoration(
@@ -391,7 +572,7 @@ class _HeroCard extends StatelessWidget {
         border: Border.all(color: p.primary.withValues(alpha: 0.35)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: p.isDark ? 0.5 : 0.12),
+            color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.12),
             blurRadius: 24,
             offset: const Offset(0, 12),
           ),
@@ -413,7 +594,7 @@ class _HeroCard extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: isCity
+                  colors: isDark
                       ? [
                           const Color(0xCC060607),
                           const Color(0xE608090C),
@@ -433,7 +614,6 @@ class _HeroCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Live 24/7 + Phone row (just like Taxi Drive & City Taxis hero!)
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -485,7 +665,8 @@ class _HeroCard extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.call_rounded, size: 13, color: p.primary),
+                            Icon(Icons.call_rounded,
+                                size: 13, color: p.primary),
                             const SizedBox(width: 5),
                             Text(
                               BrandPalette.phoneDisplay,
@@ -502,9 +683,8 @@ class _HeroCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 16),
-
                 Text(
-                  isCity ? s.heroHeadlineCity : s.heroHeadlineDrive,
+                  s.heroHeadline,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 23,
@@ -517,13 +697,12 @@ class _HeroCard extends StatelessWidget {
                 Text(
                   s.heroSub,
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.84),
+                    color: Colors.white.withValues(alpha: 0.85),
                     fontSize: 13,
                     height: 1.45,
                   ),
                 ),
                 const SizedBox(height: 18),
-
                 Row(
                   children: [
                     Expanded(
@@ -542,8 +721,8 @@ class _HeroCard extends StatelessWidget {
                         ),
                         onPressed: () => TaxiApiService.openWhatsApp(
                           s.isFr
-                              ? 'Bonjour ${p.name}, je souhaite réserver une course.'
-                              : 'Hello ${p.name}, I would like to book a ride.',
+                              ? 'Bonjour City Taxis, je souhaite réserver une course.'
+                              : 'Hello City Taxis, I would like to book a ride.',
                         ),
                         icon: const Icon(Icons.chat_bubble_rounded, size: 17),
                         label: Text(s.whatsappDirect),
@@ -776,8 +955,9 @@ class _FleetCard extends StatelessWidget {
                     width: double.infinity,
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor:
-                            palette.isDark ? palette.primary : palette.secondary,
+                        foregroundColor: palette.isDark
+                            ? palette.primary
+                            : palette.secondary,
                         side: BorderSide(
                             color: palette.primary.withValues(alpha: 0.65)),
                         padding: const EdgeInsets.symmetric(vertical: 7),

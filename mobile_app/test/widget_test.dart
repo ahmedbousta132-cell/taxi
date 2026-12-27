@@ -1,18 +1,25 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:swiss_taxi_mobile/core/brand.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:swiss_taxi_mobile/core/i18n.dart';
 import 'package:swiss_taxi_mobile/core/taxi_data.dart';
 import 'package:swiss_taxi_mobile/main.dart';
-import 'package:swiss_taxi_mobile/models/submission.dart';
-import 'package:swiss_taxi_mobile/services/admin_api_service.dart';
 import 'package:swiss_taxi_mobile/services/taxi_api_service.dart';
 import 'package:swiss_taxi_mobile/state/app_controller.dart';
 
 void main() {
-  group('TaxiData & Pricing Logic', () {
+  group('City Taxis Data & Pricing Logic', () {
+    test('All 50 City Taxis communes & hubs are present', () {
+      expect(TaxiData.allCommunes.length, greaterThanOrEqualTo(49));
+      expect(
+        TaxiData.allCommunes.any((c) => c.name == 'Genève Aéroport'),
+        isTrue,
+      );
+      expect(TaxiData.allCommunes.any((c) => c.name == 'Nyon'), isTrue);
+      expect(TaxiData.allCommunes.any((c) => c.name == 'Coppet'), isTrue);
+      expect(TaxiData.allCommunes.any((c) => c.name == 'Rolle'), isTrue);
+    });
+
     test('Official Police Nyon Region meter formula', () {
-      // Base 6.40 + 10km * 2.80 (inside city day) + 2 luggage * 1.00 = 36.40
       final dayInside = TaxiData.estimateLocalMeter(
         km: 10,
         insideCity: true,
@@ -22,7 +29,6 @@ void main() {
       );
       expect(dayInside, closeTo(36.40, 0.01));
 
-      // Night outside 10km: 6.40 + 10 * 4.00 = 46.40; electric -10% = 41.76
       final nightOutsideElec = TaxiData.estimateLocalMeter(
         km: 10,
         insideCity: false,
@@ -43,50 +49,9 @@ void main() {
     });
   });
 
-  group('Admin HTML RAW_SUBMISSIONS Parser', () {
-    test('Parses valid JSON array even when notes contain brackets', () {
-      const sampleHtml = '''
-      <script>
-        const RAW_SUBMISSIONS = [{"id":"abc123","timestamp":"2026-12-24 09:30:00","status":"Confirmé","data":{"Type de demande":"Reservation","Nom":"Jean [VIP]; Test","Telephone":"+41 78 719 44 44","Ville":"Nyon","Destination ville":"Genève Aéroport"}}];
-      </script>
-      ''';
-      final parsed = AdminApiService.parseRawSubmissionsFromHtml(
-        sampleHtml,
-        TaxiBrand.cityTaxis,
-      );
-      expect(parsed.length, 1);
-      expect(parsed.first.id, 'abc123');
-      expect(parsed.first.clientName, 'Jean [VIP]; Test');
-      expect(parsed.first.status, 'Confirmé');
-      expect(parsed.first.brand, TaxiBrand.cityTaxis);
-      expect(parsed.first.destination, 'Genève Aéroport');
-    });
-
-    test('Exports clean CSV', () {
-      final sub = AdminSubmission(
-        id: 'id1',
-        brand: TaxiBrand.taxiDrive,
-        timestamp: '2026-12-24 10:00:00',
-        status: 'Nouveau',
-        data: {
-          'Type de demande': 'Devis',
-          'Nom': 'Sophie Martin',
-          'Telephone': '+41 78 000 00 00',
-          'Ville': 'Coppet',
-          'Destination ville': 'Verbier',
-        },
-      );
-      final csv = AdminSubmission.toCsv([sub]);
-      expect(csv, contains('Taxi Drive'));
-      expect(csv, contains('Sophie Martin'));
-      expect(csv, contains('Verbier'));
-    });
-  });
-
   group('WhatsApp Builder', () {
-    test('Builds bilingual booking summary', () {
+    test('Builds bilingual City Taxis booking summary', () {
       final textFr = TaxiApiService.buildBookingWhatsappText(
-        brand: TaxiBrand.cityTaxis,
         lang: AppLang.fr,
         fields: {'Nom': 'Alice', 'Ville': 'Nyon', 'Destination ville': 'GVA'},
       );
@@ -94,48 +59,47 @@ void main() {
       expect(textFr, contains('Alice'));
 
       final textEn = TaxiApiService.buildBookingWhatsappText(
-        brand: TaxiBrand.taxiDrive,
         lang: AppLang.en,
         fields: {'Nom': 'Alice', 'Ville': 'Nyon', 'Destination ville': 'GVA'},
       );
-      expect(textEn, contains('Taxi Drive'));
+      expect(textEn, contains('City Taxis'));
       expect(textEn, contains('New Ride Booking'));
     });
   });
 
-  group('UI Smoke & Interactive Flows', () {
-    testWidgets('Brand switch, FR/EN toggle, navigation & admin login render cleanly',
+  group('City Taxis Client UI — Dark/Light Toggle & Bilingual', () {
+    testWidgets('Dark/Light mode toggle, FR/EN toggle & no Admin button in client app',
         (tester) async {
       final controller = AppController();
-      await tester.pumpWidget(SwissTaxiApp(controller: controller));
+      await tester.pumpWidget(CityTaxisApp(controller: controller));
       await tester.pumpAndSettle();
 
-      // Default City Taxis FR
-      expect(controller.brand, TaxiBrand.cityTaxis);
+      // Default City Taxis Dark Mode & FR
+      expect(controller.isDarkMode, isTrue);
       expect(find.text('City Taxis'), findsOneWidget);
-      expect(find.text('Taxi Drive'), findsOneWidget);
+      expect(find.text('Taxi Drive'), findsNothing);
+      expect(find.byIcon(Icons.admin_panel_settings_rounded), findsNothing);
 
-      // Switch to Taxi Drive
-      await tester.tap(find.text('Taxi Drive'));
+      // Toggle Dark -> Light Mode
+      await tester.tap(find.byKey(const Key('theme_mode_toggle')));
       await tester.pumpAndSettle();
-      expect(controller.brand, TaxiBrand.taxiDrive);
+      expect(controller.isDarkMode, isFalse);
+
+      // Toggle Light -> Dark Mode
+      await tester.tap(find.byKey(const Key('theme_mode_toggle')));
+      await tester.pumpAndSettle();
+      expect(controller.isDarkMode, isTrue);
 
       // Switch FR -> EN
-      await tester.tap(find.text('FR'));
+      await tester.tap(find.byKey(const Key('lang_toggle')));
       await tester.pumpAndSettle();
       expect(controller.lang, AppLang.en);
       expect(find.text('EN'), findsOneWidget);
 
-      // Switch to Rates tab and tap a forfait -> jumps to Book tab
+      // Navigate to Rates tab
       await tester.tap(find.text('Rates'));
       await tester.pumpAndSettle();
       expect(find.text('Flat Rates & Calculator'), findsOneWidget);
-
-      // Open Admin screen via shield icon
-      await tester.tap(find.byIcon(Icons.admin_panel_settings_rounded));
-      await tester.pumpAndSettle();
-      expect(find.text('Booking Management'), findsOneWidget);
-      expect(find.text('Sign in to dashboard'), findsOneWidget);
     });
   });
 }

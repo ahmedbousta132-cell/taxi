@@ -1,4 +1,4 @@
-import '../core/brand.dart';
+import '../core/admin_theme.dart';
 
 class AdminSubmission {
   AdminSubmission({
@@ -11,7 +11,7 @@ class AdminSubmission {
   });
 
   final String id;
-  final TaxiBrand brand;
+  final TaxiSourceBrand brand;
   final String timestamp;
   String status;
   final Map<String, dynamic> data;
@@ -27,7 +27,7 @@ class AdminSubmission {
 
   factory AdminSubmission.fromJson(
     Map<String, dynamic> json,
-    TaxiBrand brand,
+    TaxiSourceBrand brand,
   ) {
     final rawData = json['data'];
     final map = <String, dynamic>{};
@@ -99,19 +99,21 @@ class AdminSubmission {
 
   String buildCopySummary() {
     final b = StringBuffer()
-      ..writeln(
-        '🚕 $requestType • $clientName (${brand == TaxiBrand.cityTaxis ? 'City Taxis' : 'Taxi Drive'})',
-      );
+      ..writeln('🚕 $requestType • $clientName (${brand.name})');
     if (phone.isNotEmpty) b.writeln('📞 Tél : $phone');
     if (email.isNotEmpty) b.writeln('✉️ Email : $email');
     if (pickupAddress.isNotEmpty) b.writeln('📍 Adresse départ : $pickupAddress');
     if (pickupCity.isNotEmpty) b.writeln('🏙️ Ville : $pickupCity');
     if (destination.isNotEmpty) b.writeln('🏁 Destination : $destination');
     if (rideDate.isNotEmpty || rideTime.isNotEmpty) {
-      b.writeln('📅 Date : $rideDate ${rideTime.isNotEmpty ? 'à $rideTime' : ''}'.trim());
+      b.writeln(
+        '📅 Date : $rideDate ${rideTime.isNotEmpty ? 'à $rideTime' : ''}'.trim(),
+      );
     }
     if (passengers.isNotEmpty || vehicle.isNotEmpty) {
-      b.writeln('👥 Pax : ${passengers.isEmpty ? '-' : passengers} | 🚗 ${vehicle.isEmpty ? '-' : vehicle}');
+      b.writeln(
+        '👥 Pax : ${passengers.isEmpty ? '-' : passengers} | 🚗 ${vehicle.isEmpty ? '-' : vehicle}',
+      );
     }
     if (flight.isNotEmpty) b.writeln('✈️ Vol : $flight');
     if (notes.isNotEmpty) b.writeln('📝 Notes : $notes');
@@ -125,7 +127,7 @@ class AdminSubmission {
     );
     for (final s in items) {
       buf.writeln([
-        esc(s.brand == TaxiBrand.cityTaxis ? 'City Taxis' : 'Taxi Drive'),
+        esc(s.brand.name),
         esc(s.id),
         esc(s.timestamp),
         esc(s.status),

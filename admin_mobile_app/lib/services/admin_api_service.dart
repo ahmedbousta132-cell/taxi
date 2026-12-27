@@ -1,8 +1,9 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 
-import '../core/brand.dart';
+import '../core/admin_theme.dart';
 import '../models/submission.dart';
 
 class AdminLoginResult {
@@ -18,7 +19,7 @@ class AdminApiService {
   AdminApiService({http.Client? client}) : _client = client ?? http.Client();
 
   final http.Client _client;
-  final Map<TaxiBrand, String> _sessionCookies = {};
+  final Map<TaxiSourceBrand, String> _sessionCookies = {};
   String? _cachedPassword;
 
   bool get hasSession => _sessionCookies.isNotEmpty;
@@ -29,7 +30,7 @@ class AdminApiService {
     bool wrongPasswordSeen = false;
     String? lastError;
 
-    for (final brand in TaxiBrand.values) {
+    for (final brand in TaxiSourceBrand.values) {
       final res = await _loginBrand(brand, password);
       if (res.success) {
         anyAuthenticated = true;
@@ -54,8 +55,11 @@ class AdminApiService {
     );
   }
 
-  Future<AdminLoginResult> _loginBrand(TaxiBrand brand, String password) async {
-    final uri = Uri.parse(BrandPalette.of(brand).adminEndpoint);
+  Future<AdminLoginResult> _loginBrand(
+    TaxiSourceBrand brand,
+    String password,
+  ) async {
+    final uri = Uri.parse(brand.adminEndpoint);
     try {
       final request = http.Request('POST', uri)
         ..followRedirects = false
@@ -65,10 +69,8 @@ class AdminApiService {
       final streamed =
           await _client.send(request).timeout(const Duration(seconds: 15));
       final response = await http.Response.fromStream(streamed);
-
       final cookie = _extractPhpSessionCookie(response.headers['set-cookie']);
 
-      // Successful admin.php login sets PHPSESSID and returns 302 Location: admin.php
       if ((response.statusCode == 302 || response.statusCode == 303) &&
           cookie != null) {
         _sessionCookies[brand] = cookie;
@@ -79,7 +81,6 @@ class AdminApiService {
         return const AdminLoginResult(success: false, error: 'WRONG_PASSWORD');
       }
 
-      // Some servers may return 200 directly with dashboard HTML
       if (response.statusCode == 200 &&
           response.body.contains('RAW_SUBMISSIONS') &&
           cookie != null) {
@@ -98,8 +99,8 @@ class AdminApiService {
 
   Future<List<AdminSubmission>> fetchAllSubmissions() async {
     final results = await Future.wait([
-      _fetchBrandSubmissions(TaxiBrand.cityTaxis),
-      _fetchBrandSubmissions(TaxiBrand.taxiDrive),
+      _fetchBrandSubmissions(TaxiSourceBrand.cityTaxis),
+      _fetchBrandSubmissions(TaxiSourceBrand.taxiDrive),
     ]);
 
     final combined = <AdminSubmission>[
@@ -117,7 +118,7 @@ class AdminApiService {
   }
 
   Future<List<AdminSubmission>> _fetchBrandSubmissions(
-    TaxiBrand brand, {
+    TaxiSourceBrand brand, {
     bool allowRetry = true,
   }) async {
     final cookie = _sessionCookies[brand];
@@ -125,13 +126,13 @@ class AdminApiService {
       if (allowRetry && _cachedPassword != null) {
         final loginRes = await _loginBrand(brand, _cachedPassword!);
         if (loginRes.success) {
-          return _fetchBrandSubmissions(brand, allowRetry: false);
+          return await _fetchBrandSubmissions(brand, allowRetry: false);
         }
       }
       return const [];
     }
 
-    final uri = Uri.parse(BrandPalette.of(brand).adminEndpoint);
+    final uri = Uri.parse(brand.adminEndpoint);
     try {
       final response = await _client.get(
         uri,
@@ -140,7 +141,6 @@ class AdminApiService {
 
       if (response.statusCode != 200) return const [];
 
-      // Check if PHP session expired (login screen returned)
       if (!response.body.contains('RAW_SUBMISSIONS')) {
         if (allowRetry && _cachedPassword != null) {
           final loginRes = await _loginBrand(brand, _cachedPassword!);
@@ -157,9 +157,8 @@ class AdminApiService {
     }
   }
 
-  /// Updates a booking/quote status live on `admin.php?api=update_status`.
   Future<bool> updateStatus({
-    required TaxiBrand brand,
+    required TaxiSourceBrand brand,
     required String id,
     required String status,
     bool allowRetry = true,
@@ -180,7 +179,7 @@ class AdminApiService {
       return false;
     }
 
-    final uri = Uri.parse('${BrandPalette.of(brand).adminEndpoint}?api=update_status');
+    final uri = Uri.parse('${brand.adminEndpoint}?api=update_status');
     try {
       final response = await _client
           .post(
@@ -219,7 +218,7 @@ class AdminApiService {
 
   Future<void> logout() async {
     for (final entry in _sessionCookies.entries) {
-      final uri = Uri.parse('${BrandPalette.of(entry.key).adminEndpoint}?logout=1');
+      final uri = Uri.parse('${entry.key.adminEndpoint}?logout=1');
       try {
         await _client
             .get(uri, headers: {'Cookie': entry.value})
@@ -236,11 +235,9 @@ class AdminApiService {
     return match?.group(0);
   }
 
-  /// Safely extracts the JSON array assigned to `const RAW_SUBMISSIONS = [...];`
-  /// using string-aware bracket matching (safe even if notes contain `];`).
   static List<AdminSubmission> parseRawSubmissionsFromHtml(
     String html,
-    TaxiBrand brand,
+    TaxiSourceBrand brand,
   ) {
     const marker = 'const RAW_SUBMISSIONS =';
     final markerIdx = html.indexOf(marker);
@@ -260,20 +257,16 @@ class AdminApiService {
         if (escaped) {
           escaped = false;
         } else if (ch == 0x5C) {
-          // backslash
           escaped = true;
         } else if (ch == 0x22) {
-          // quote
           inString = false;
         }
       } else {
         if (ch == 0x22) {
           inString = true;
         } else if (ch == 0x5B) {
-          // [
           depth++;
         } else if (ch == 0x5D) {
-          // ]
           depth--;
           if (depth == 0) {
             endBracket = i;
@@ -307,5 +300,36 @@ class AdminApiService {
     } catch (_) {
       return const [];
     }
+  }
+
+  static Future<bool> openWhatsApp(
+    String message, {
+    required String phoneDigits,
+  }) async {
+    final clean = phoneDigits.replaceAll(RegExp(r'[^0-9]'), '');
+    final uri = Uri.parse(
+      'https://wa.me/$clean?text=${Uri.encodeComponent(message)}',
+    );
+    return launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  static Future<bool> openPhoneCall({required String phone}) async {
+    final clean = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    final uri = Uri(scheme: 'tel', path: clean);
+    return launchUrl(uri);
+  }
+
+  static Future<bool> openEmail({
+    required String to,
+    String subject = '',
+  }) async {
+    final uri = Uri(
+      scheme: 'mailto',
+      path: to,
+      queryParameters: {
+        if (subject.isNotEmpty) 'subject': subject,
+      },
+    );
+    return launchUrl(uri);
   }
 }

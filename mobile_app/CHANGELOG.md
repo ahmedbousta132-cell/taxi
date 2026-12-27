@@ -4,6 +4,24 @@ Toutes les versions notables de l'application mobile Flutter **Swiss Taxi (City 
 
 ---
 
+## [taxi-mobile-v1.1.0] — 2026-12-27
+**Build** : `1.1.0+2` · **Plateforme** : Android Release APK (iOS préconfiguré)  
+**Artefact** : `taxi-mobile-v1.1.0.apk` (`53.25 MB`, SHA-256 `F101214D...85A4`)  
+**Fiche détaillée** : [docs/releases/taxi-mobile-v1.1.0.md](docs/releases/taxi-mobile-v1.1.0.md)
+
+### Modifié / Ajouté
+- **Client 100% City Taxis (`taxiscity.ch`)** : suppression du sélecteur `Taxi Drive` pour garder uniquement l'univers City Taxis avec toutes les communes.
+- **Toggle Mode Sombre / Mode Clair** dans l'en-tête (Nocturne Luxe `#060607`/`#E8C88A` ↔ Suisse Executive Clair `#F6F4EF`/`#123047`/`#EBA43C`), persisté localement.
+- **Répertoire « Près de chez vous »** : 49 communes & hubs (les 48 communes de Nyon/La Côte + Genève Aéroport) avec recherche et pré-remplissage direct vers Réserver.
+- **Séparation de la partie Admin** : retirée de l'application client et déplacée vers sa propre application mobile dédiée (`../admin_mobile_app/`, tag `taxi-admin-v1.0.0`).
+- Nom affiché Android/iOS passé à **City Taxis**.
+
+### Vérifié
+- `flutter analyze` : **0 issue**.
+- `flutter test` : **5/5 tests passés**.
+
+---
+
 ## [taxi-mobile-v1.0.0] — 2026-12-27
 **Build** : `1.0.0+1` · **Plateforme** : Android Release APK (iOS préconfiguré)  
 **Artefact** : `taxi-mobile-v1.0.0.apk` (`53.73 MB`)  

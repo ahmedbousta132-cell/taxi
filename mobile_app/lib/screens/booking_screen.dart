@@ -159,7 +159,6 @@ class _BookingScreenState extends State<BookingScreen> {
     await _saveContact();
     final payload = _buildPayload();
     final text = TaxiApiService.buildBookingWhatsappText(
-      brand: widget.controller.brand,
       lang: widget.controller.lang,
       fields: payload,
     );
@@ -180,7 +179,6 @@ class _BookingScreenState extends State<BookingScreen> {
 
     final payload = _buildPayload();
     final res = await widget.controller.api.submitToProductionSmtp(
-      brand: widget.controller.brand,
       payload: payload,
     );
 

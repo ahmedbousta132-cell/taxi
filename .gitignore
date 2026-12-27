@@ -22,3 +22,6 @@ deploy/taxidrive/api/statuses.json
 mobile_app/releases/*.apk
 mobile_app/releases/*.ipa
 mobile_app/releases/*.aab
+admin_mobile_app/releases/*.apk
+admin_mobile_app/releases/*.ipa
+admin_mobile_app/releases/*.aab

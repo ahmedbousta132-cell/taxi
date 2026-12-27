@@ -1,17 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-enum TaxiBrand { cityTaxis, taxiDrive }
-
 class BrandPalette {
   const BrandPalette({
-    required this.brand,
-    required this.name,
-    required this.shortBadge,
-    required this.domain,
-    required this.submitEndpoint,
-    required this.adminEndpoint,
-    required this.heroImage,
     required this.isDark,
+    required this.heroImage,
     required this.scaffoldBg,
     required this.surface,
     required this.surfaceElevated,
@@ -26,14 +18,8 @@ class BrandPalette {
     required this.whatsappGreen,
   });
 
-  final TaxiBrand brand;
-  final String name;
-  final String shortBadge;
-  final String domain;
-  final String submitEndpoint;
-  final String adminEndpoint;
-  final String heroImage;
   final bool isDark;
+  final String heroImage;
   final Color scaffoldBg;
   final Color surface;
   final Color surfaceElevated;
@@ -47,20 +33,21 @@ class BrandPalette {
   final Color accentSoft;
   final Color whatsappGreen;
 
+  static const String brandName = 'City Taxis';
+  static const String shortBadge = 'CT';
+  static const String domain = 'taxiscity.ch';
+  static const String submitEndpoint = 'https://taxiscity.ch/api/submit.php';
   static const String phoneDisplay = '+41 78 719 44 44';
   static const String phoneDial = '+41787194444';
   static const String whatsappDigits = '41787194444';
   static const String bookingEmail = 'swisstaxibooking@gmail.com';
 
-  static const BrandPalette cityTaxis = BrandPalette(
-    brand: TaxiBrand.cityTaxis,
-    name: 'City Taxis',
-    shortBadge: 'CT',
-    domain: 'taxiscity.ch',
-    submitEndpoint: 'https://taxiscity.ch/api/submit.php',
-    adminEndpoint: 'https://taxiscity.ch/admin.php',
-    heroImage: 'assets/images/citytaxis_hero.jpg',
+  String get name => brandName;
+
+  /// Nocturne Luxe — City Taxis Dark Mode (#060607 / #E8C88A)
+  static const BrandPalette dark = BrandPalette(
     isDark: true,
+    heroImage: 'assets/images/citytaxis_hero.jpg',
     scaffoldBg: Color(0xFF060607),
     surface: Color(0xFF0E1015),
     surfaceElevated: Color(0xFF151822),
@@ -75,15 +62,10 @@ class BrandPalette {
     whatsappGreen: Color(0xFF25D366),
   );
 
-  static const BrandPalette taxiDrive = BrandPalette(
-    brand: TaxiBrand.taxiDrive,
-    name: 'Taxi Drive',
-    shortBadge: 'TD',
-    domain: 'taxidrive.ch',
-    submitEndpoint: 'https://taxidrive.ch/api/submit.php',
-    adminEndpoint: 'https://taxidrive.ch/admin.php',
-    heroImage: 'assets/images/taxidrive_hero.jpg',
+  /// Suisse Executive Clair — Light Mode (#F6F4EF / #123047 / #EBA43C)
+  static const BrandPalette light = BrandPalette(
     isDark: false,
+    heroImage: 'assets/images/geneva_airport.jpg',
     scaffoldBg: Color(0xFFF6F4EF),
     surface: Color(0xFFFFFFFF),
     surfaceElevated: Color(0xFFFAF8F3),
@@ -98,8 +80,7 @@ class BrandPalette {
     whatsappGreen: Color(0xFF1DAA54),
   );
 
-  static BrandPalette of(TaxiBrand brand) =>
-      brand == TaxiBrand.cityTaxis ? cityTaxis : taxiDrive;
+  static BrandPalette of({required bool isDark}) => isDark ? dark : light;
 
   ThemeData toThemeData() {
     final brightness = isDark ? Brightness.dark : Brightness.light;
@@ -170,7 +151,8 @@ class BrandPalette {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: isDark ? const Color(0xFF1A1E2B) : const Color(0xFF123047),
+        backgroundColor:
+            isDark ? const Color(0xFF1A1E2B) : const Color(0xFF123047),
         contentTextStyle: const TextStyle(color: Colors.white, fontSize: 13.5),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),

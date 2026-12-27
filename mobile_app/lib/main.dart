@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'screens/admin_screen.dart';
 import 'screens/booking_screen.dart';
 import 'screens/contact_screen.dart';
 import 'screens/home_screen.dart';
@@ -13,11 +12,11 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final controller = AppController();
   await controller.init();
-  runApp(SwissTaxiApp(controller: controller));
+  runApp(CityTaxisApp(controller: controller));
 }
 
-class SwissTaxiApp extends StatelessWidget {
-  const SwissTaxiApp({super.key, required this.controller});
+class CityTaxisApp extends StatelessWidget {
+  const CityTaxisApp({super.key, required this.controller});
 
   final AppController controller;
 
@@ -28,7 +27,7 @@ class SwissTaxiApp extends StatelessWidget {
       builder: (context, _) {
         final palette = controller.palette;
         return MaterialApp(
-          title: 'Swiss Taxi — City Taxis & Taxi Drive',
+          title: 'City Taxis — Nyon & Suisse',
           debugShowCheckedModeBanner: false,
           theme: palette.toThemeData(),
           home: MainShell(controller: controller),
@@ -43,14 +42,6 @@ class MainShell extends StatelessWidget {
 
   final AppController controller;
 
-  void _openAdmin(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => AdminScreen(controller: controller),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -63,10 +54,7 @@ class MainShell extends StatelessWidget {
           backgroundColor: p.scaffoldBg,
           body: Column(
             children: [
-              BrandHeader(
-                controller: controller,
-                onOpenAdmin: () => _openAdmin(context),
-              ),
+              BrandHeader(controller: controller),
               Expanded(
                 child: IndexedStack(
                   index: controller.tabIndex,

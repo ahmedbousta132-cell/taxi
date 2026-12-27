@@ -4,6 +4,22 @@ Ce fichier conserve l'historique chronologique complet de toutes les opérations
 
 ---
 
+## 2026-12-27 — Séparation en 2 Apps : `taxi-mobile-v1.1.0` (Client City Taxis) & `taxi-admin-v1.0.0` (Admin Pro)
+- **Tags Git** : `taxi-mobile-v1.1.0` et `taxi-admin-v1.0.0`
+- **Artefacts Android** :
+  - Client City Taxis : `mobile_app/releases/taxi-mobile-v1.1.0.apk` (`53.25 MB`, SHA-256 : `F101214D39096092C46C393420121B84B26A09576B9F60440FB71D34E54285A4`)
+  - Admin Pro dédié : `admin_mobile_app/releases/taxi-admin-v1.0.0.apk` (`49.32 MB`, SHA-256 : `6FFD7475A7C4D9692DD0E900328FF85307D521D583C61EB328B1DBCCC1F3D1F2`)
+- **Fiches détaillées** :
+  - [mobile_app/docs/releases/taxi-mobile-v1.1.0.md](mobile_app/docs/releases/taxi-mobile-v1.1.0.md) · [mobile_app/CHANGELOG.md](mobile_app/CHANGELOG.md)
+  - [admin_mobile_app/docs/releases/taxi-admin-v1.0.0.md](admin_mobile_app/docs/releases/taxi-admin-v1.0.0.md) · [admin_mobile_app/CHANGELOG.md](admin_mobile_app/CHANGELOG.md)
+- **Résumé des réalisations** :
+  - **Client (`mobile_app`, v1.1.0+2)** : recentré à 100% sur **City Taxis** (`taxiscity.ch`) avec répertoire complet des **49 communes & hubs**, **toggle Mode Sombre / Mode Clair** dans l'en-tête, bilingue **FR / EN**, et retrait complet de la partie Admin.
+  - **Admin (`admin_mobile_app`, v1.0.0+1)** : nouvelle application mobile Flutter indépendante (`ch.swisstaxi.admin.taxi_admin_mobile`, installable côte à côte avec l'app Client) connectée en direct aux deux `admin.php` en prod (`taxiscity.ch` + `taxidrive.ch`), avec **toggle Mode Sombre / Mode Clair**, **FR / EN**, auto-sync 30s, session persistante optionnelle, 6 KPIs, filtres complets, regroupements, statuts temps réel et export CSV.
+  - **Vérifications** : `flutter analyze` (0 issue sur les 2 apps), tests passés (`5/5` Client, `3/3` Admin), 2 APK release générés.
+  - **Production VPS 100% intacte** (zéro modification serveur).
+
+---
+
 ## 2026-12-27 — Release Mobile `taxi-mobile-v1.0.0` (Android)
 - **Tag Git** : `taxi-mobile-v1.0.0`
 - **Artefact Android** : `mobile_app/releases/taxi-mobile-v1.0.0.apk` (`53.73 MB`, SHA-256 : `A0735F5DFFDC37400EC19C57EB0ACA3502ADDA5A286423620F8C6992ED3D9F84`)

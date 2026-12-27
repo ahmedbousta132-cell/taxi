@@ -3,8 +3,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/brand.dart';
 import '../core/i18n.dart';
-import '../models/submission.dart';
-import '../services/admin_api_service.dart';
 import '../services/taxi_api_service.dart';
 
 class BookingPrefill {
@@ -28,23 +26,19 @@ class BookingPrefill {
 }
 
 class AppController extends ChangeNotifier {
-  AppController({
-    TaxiApiService? apiService,
-    AdminApiService? adminApiService,
-  })  : api = apiService ?? TaxiApiService(),
-        adminApi = adminApiService ?? AdminApiService();
+  AppController({TaxiApiService? apiService})
+      : api = apiService ?? TaxiApiService();
 
   final TaxiApiService api;
-  final AdminApiService adminApi;
 
-  static const _kBrand = 'swiss_taxi_brand';
-  static const _kLang = 'swiss_taxi_lang';
-  static const _kUserName = 'swiss_taxi_user_name';
-  static const _kUserCc = 'swiss_taxi_user_cc';
-  static const _kUserPhone = 'swiss_taxi_user_phone';
-  static const _kUserEmail = 'swiss_taxi_user_email';
+  static const _kDarkMode = 'city_taxis_dark_mode';
+  static const _kLang = 'city_taxis_lang';
+  static const _kUserName = 'city_taxis_user_name';
+  static const _kUserCc = 'city_taxis_user_cc';
+  static const _kUserPhone = 'city_taxis_user_phone';
+  static const _kUserEmail = 'city_taxis_user_email';
 
-  TaxiBrand _brand = TaxiBrand.cityTaxis;
+  bool _isDarkMode = true; // City Taxis signature Dark mode by default
   AppLang _lang = AppLang.fr;
   int _tabIndex = 0;
 
@@ -58,30 +52,19 @@ class AppController extends ChangeNotifier {
   BookingPrefill? _quotePrefill;
   int _prefillCounter = 0;
 
-  // Admin state
-  bool _adminAuthenticated = false;
-  bool _adminLoading = false;
-  String? _adminError;
-  List<AdminSubmission> _submissions = [];
-
-  TaxiBrand get brand => _brand;
-  BrandPalette get palette => BrandPalette.of(_brand);
+  bool get isDarkMode => _isDarkMode;
+  BrandPalette get palette => BrandPalette.of(isDark: _isDarkMode);
   AppLang get lang => _lang;
   S get strings => S(_lang);
   int get tabIndex => _tabIndex;
   BookingPrefill? get bookingPrefill => _bookingPrefill;
   BookingPrefill? get quotePrefill => _quotePrefill;
 
-  bool get adminAuthenticated => _adminAuthenticated;
-  bool get adminLoading => _adminLoading;
-  String? get adminError => _adminError;
-  List<AdminSubmission> get submissions => _submissions;
-
   Future<void> init() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final b = prefs.getString(_kBrand);
-      if (b == 'taxiDrive') _brand = TaxiBrand.taxiDrive;
+      final dark = prefs.getBool(_kDarkMode);
+      if (dark != null) _isDarkMode = dark;
       final l = prefs.getString(_kLang);
       if (l == 'en') _lang = AppLang.en;
 
@@ -93,16 +76,12 @@ class AppController extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<void> setBrand(TaxiBrand newBrand) async {
-    if (_brand == newBrand) return;
-    _brand = newBrand;
+  Future<void> toggleThemeMode() async {
+    _isDarkMode = !_isDarkMode;
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        _kBrand,
-        newBrand == TaxiBrand.taxiDrive ? 'taxiDrive' : 'cityTaxis',
-      );
+      await prefs.setBool(_kDarkMode, _isDarkMode);
     } catch (_) {}
   }
 
@@ -177,69 +156,6 @@ class AppController extends ChangeNotifier {
       nonce: _prefillCounter,
     );
     _tabIndex = 3;
-    notifyListeners();
-  }
-
-  Future<bool> loginAdmin(String password) async {
-    _adminLoading = true;
-    _adminError = null;
-    notifyListeners();
-
-    final res = await adminApi.login(password);
-    if (!res.success) {
-      _adminLoading = false;
-      _adminAuthenticated = false;
-      _adminError = res.error == 'WRONG_PASSWORD'
-          ? strings.adminWrongPwd
-          : (res.error ?? 'Error');
-      notifyListeners();
-      return false;
-    }
-
-    _adminAuthenticated = true;
-    await refreshAdminSubmissions();
-    return true;
-  }
-
-  Future<void> refreshAdminSubmissions() async {
-    _adminLoading = true;
-    _adminError = null;
-    notifyListeners();
-    try {
-      _submissions = await adminApi.fetchAllSubmissions();
-    } catch (e) {
-      _adminError = e.toString();
-    } finally {
-      _adminLoading = false;
-      notifyListeners();
-    }
-  }
-
-  Future<bool> updateSubmissionStatus(
-    AdminSubmission item,
-    String newStatus,
-  ) async {
-    final previous = item.status;
-    item.status = newStatus;
-    notifyListeners();
-
-    final ok = await adminApi.updateStatus(
-      brand: item.brand,
-      id: item.id,
-      status: newStatus,
-    );
-    if (!ok) {
-      item.status = previous;
-      notifyListeners();
-    }
-    return ok;
-  }
-
-  Future<void> logoutAdmin() async {
-    await adminApi.logout();
-    _adminAuthenticated = false;
-    _submissions = [];
-    _adminError = null;
     notifyListeners();
   }
 }

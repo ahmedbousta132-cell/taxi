@@ -108,7 +108,68 @@ class ClientReview {
   final int rating;
 }
 
+class CommuneInfo {
+  const CommuneInfo(this.name, this.gvaPriceChf);
+
+  final String name;
+  final int gvaPriceChf;
+}
+
 class TaxiData {
+  /// All 49 communes & hubs covered by City Taxis (taxiscity.ch/taxi-nyon/*)
+  static const List<CommuneInfo> allCommunes = [
+    CommuneInfo('Genève Aéroport', 85),
+    CommuneInfo('Nyon', 85),
+    CommuneInfo('Coppet', 75),
+    CommuneInfo('Mies', 75),
+    CommuneInfo('Founex', 75),
+    CommuneInfo('Commugny', 75),
+    CommuneInfo('Tannay', 75),
+    CommuneInfo('Bogis-Bossey', 75),
+    CommuneInfo('Chavannes-de-Bogis', 75),
+    CommuneInfo('Chavannes-des-Bois', 75),
+    CommuneInfo('Eysins', 80),
+    CommuneInfo('Signy', 80),
+    CommuneInfo('Borex', 80),
+    CommuneInfo('Grens', 80),
+    CommuneInfo('Arnex-sur-Nyon', 80),
+    CommuneInfo('Crans-près-Céligny', 80),
+    CommuneInfo('Crassier', 80),
+    CommuneInfo('Chéserex', 90),
+    CommuneInfo('La Rippe', 90),
+    CommuneInfo('Gland', 100),
+    CommuneInfo('Prangins', 100),
+    CommuneInfo('Coinsins', 100),
+    CommuneInfo('Vich', 100),
+    CommuneInfo('Duillier', 100),
+    CommuneInfo('Gingins', 100),
+    CommuneInfo('Trélex', 100),
+    CommuneInfo('Genolier', 110),
+    CommuneInfo('Givrins', 110),
+    CommuneInfo('Begnins', 110),
+    CommuneInfo('Vinzel', 110),
+    CommuneInfo('Bursins', 110),
+    CommuneInfo('Luins', 110),
+    CommuneInfo('Dully', 110),
+    CommuneInfo('Bursinel', 110),
+    CommuneInfo('Burtigny', 110),
+    CommuneInfo('Gilly', 115),
+    CommuneInfo('Tartegnin', 115),
+    CommuneInfo('Arzier-Le Muids', 120),
+    CommuneInfo('Bassins', 120),
+    CommuneInfo('Le Vaud', 120),
+    CommuneInfo('Rolle', 120),
+    CommuneInfo('Perroy', 120),
+    CommuneInfo('Mont-sur-Rolle', 120),
+    CommuneInfo('Essertines-sur-Rolle', 120),
+    CommuneInfo('Saint-Cergue', 130),
+    CommuneInfo('Aubonne', 140),
+    CommuneInfo('Saint-George', 140),
+    CommuneInfo('Longirod', 140),
+    CommuneInfo('Marchissy', 140),
+    CommuneInfo('Gimel', 140),
+  ];
+
   static const List<String> countryCodes = [
     '+41',
     '+33',

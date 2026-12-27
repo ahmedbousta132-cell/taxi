@@ -36,15 +36,11 @@ class TaxiApiService {
   final http.Client _client;
 
   /// Sends booking / quote / contact JSON directly to the live production
-  /// `api/submit.php` endpoint (uses existing production SMTP without touching VPS).
+  /// City Taxis `api/submit.php` endpoint (uses existing production SMTP).
   Future<SubmitResult> submitToProductionSmtp({
-    required TaxiBrand brand,
     required Map<String, dynamic> payload,
   }) async {
-    final palette = BrandPalette.of(brand);
-    final uri = Uri.parse(palette.submitEndpoint);
-
-    // Ensure honeypot field is never sent to Taxi Drive submit.php
+    final uri = Uri.parse(BrandPalette.submitEndpoint);
     final cleanPayload = Map<String, dynamic>.from(payload)..remove('website');
 
     try {
@@ -113,7 +109,8 @@ class TaxiApiService {
     });
 
     try {
-      final response = await _client.get(uri).timeout(const Duration(seconds: 6));
+      final response =
+          await _client.get(uri).timeout(const Duration(seconds: 6));
       if (response.statusCode != 200) return const [];
 
       final decoded = jsonDecode(response.body);
@@ -136,7 +133,8 @@ class TaxiApiService {
 
         final streetLine = [
           if (name.isNotEmpty && name != street) name,
-          if (street.isNotEmpty) [street, house].where((e) => e.isNotEmpty).join(' '),
+          if (street.isNotEmpty)
+            [street, house].where((e) => e.isNotEmpty).join(' '),
         ].where((e) => e.isNotEmpty).join(', ');
 
         final parts = [
@@ -161,11 +159,10 @@ class TaxiApiService {
   }
 
   static String buildBookingWhatsappText({
-    required TaxiBrand brand,
     required AppLang lang,
     required Map<String, dynamic> fields,
   }) {
-    final brandName = BrandPalette.of(brand).name;
+    const brandName = BrandPalette.brandName;
     final isFr = lang == AppLang.fr;
     final b = StringBuffer();
     b.writeln(
@@ -196,11 +193,10 @@ class TaxiApiService {
   }
 
   static String buildQuoteWhatsappText({
-    required TaxiBrand brand,
     required AppLang lang,
     required Map<String, dynamic> fields,
   }) {
-    final brandName = BrandPalette.of(brand).name;
+    const brandName = BrandPalette.brandName;
     final isFr = lang == AppLang.fr;
     final b = StringBuffer();
     b.writeln(
@@ -232,21 +228,26 @@ class TaxiApiService {
   }
 
   static String buildContactWhatsappText({
-    required TaxiBrand brand,
     required AppLang lang,
     required String name,
     required String phone,
     required String subject,
     required String message,
   }) {
-    final brandName = BrandPalette.of(brand).name;
+    const brandName = BrandPalette.brandName;
     final isFr = lang == AppLang.fr;
     final b = StringBuffer()
-      ..writeln(isFr ? '✉️ *Contact — $brandName*' : '✉️ *Contact — $brandName*')
+      ..writeln('✉️ *Contact — $brandName*')
       ..writeln('——————————————');
-    if (name.trim().isNotEmpty) b.writeln('*${isFr ? 'Nom' : 'Name'}* : ${name.trim()}');
-    if (phone.trim().isNotEmpty) b.writeln('*${isFr ? 'Tél' : 'Phone'}* : ${phone.trim()}');
-    if (subject.trim().isNotEmpty) b.writeln('*${isFr ? 'Sujet' : 'Subject'}* : ${subject.trim()}');
+    if (name.trim().isNotEmpty) {
+      b.writeln('*${isFr ? 'Nom' : 'Name'}* : ${name.trim()}');
+    }
+    if (phone.trim().isNotEmpty) {
+      b.writeln('*${isFr ? 'Tél' : 'Phone'}* : ${phone.trim()}');
+    }
+    if (subject.trim().isNotEmpty) {
+      b.writeln('*${isFr ? 'Sujet' : 'Subject'}* : ${subject.trim()}');
+    }
     if (message.trim().isNotEmpty) b.writeln('\n${message.trim()}');
     return b.toString().trim();
   }

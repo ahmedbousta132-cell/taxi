@@ -145,7 +145,6 @@ class _QuoteScreenState extends State<QuoteScreen> {
     await _saveContact();
     final payload = _buildPayload();
     final text = TaxiApiService.buildQuoteWhatsappText(
-      brand: widget.controller.brand,
       lang: widget.controller.lang,
       fields: payload,
     );
@@ -161,7 +160,6 @@ class _QuoteScreenState extends State<QuoteScreen> {
     setState(() => _submitting = true);
 
     final res = await widget.controller.api.submitToProductionSmtp(
-      brand: widget.controller.brand,
       payload: _buildPayload(),
     );
 

@@ -49,7 +49,6 @@ class _ContactScreenState extends State<ContactScreen> {
     final brandName = widget.controller.palette.name;
     final date = DateFormat('dd/MM/yyyy').format(DateTime.now());
     final res = await widget.controller.api.submitToProductionSmtp(
-      brand: widget.controller.brand,
       payload: {
         'Type de demande': 'Contact',
         'Nom': _nameCtrl.text.trim(),
@@ -82,7 +81,6 @@ class _ContactScreenState extends State<ContactScreen> {
   Future<void> _sendContactWhatsapp() async {
     if (!_formKey.currentState!.validate()) return;
     final text = TaxiApiService.buildContactWhatsappText(
-      brand: widget.controller.brand,
       lang: widget.controller.lang,
       name: _nameCtrl.text,
       phone: _phoneCtrl.text,

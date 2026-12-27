@@ -1,37 +1,23 @@
-# Swiss Taxi Mobile — City Taxis & Taxi Drive (Flutter)
+# City Taxis Mobile — Application Client (Flutter)
 
-Application mobile Flutter (Android & iOS) regroupant l'empreinte des deux sites web en production :
-- **City Taxis** (`taxiscity.ch`) — Thème Nocturne Luxe (Obsidienne & Or Champagne `#060607` / `#E8C88A`)
-- **Taxi Drive** (`taxidrive.ch`) — Thème Suisse Executive Clair (Ivoire, Bleu Alpin & Ambre `#F6F4EF` / `#123047` / `#EBA43C`)
+Application mobile Flutter (Android & iOS) dédiée à **City Taxis (`taxiscity.ch`)**, couvrant Nyon, l'Aéroport de Genève (GVA), les **48 communes de La Côte** et toute la Suisse.
+
+> L'interface d'administration a été séparée dans sa propre application dédiée : `../admin_mobile_app/`.
 
 ## Fonctionnalités
-- **Double empreinte visuelle** : bascule instantanée entre City Taxis et Taxi Drive dans l'en-tête.
+- **Mode Sombre & Mode Clair** : bouton de bascule instantané dans l'en-tête (`Sombre` Nocturne Luxe `#060607`/`#E8C88A` ↔ `Clair` Suisse Executive `#F6F4EF`/`#123047`/`#EBA43C`).
 - **Bilingue FR / EN** : changement instantané français / anglais sur toute l'application.
-- **Interface Client** :
-  - **Accueil** : héro de marque 24/7, actions rapides (Appel, WhatsApp, Forfaits, Devis), carrousel de flotte (Standard, Mercedes, Van, Minibus, Bus), services, moyens de paiement (TWINT, Apple Pay, Visa/MC, espèces), avis clients et FAQ.
-  - **Réserver** : autocomplétion d'adresse temps réel (Photon/Komoot centré sur Nyon/Genève), inversion départ/destination, numéro de vol conditionnel, sélecteur de véhicule visuel, envoi via **WhatsApp** ou **E-mail SMTP prod** (`/api/submit.php`).
-  - **Forfaits & Calculateur** : 15 zones forfaits Aéroport de Genève (GVA) avec recherche de commune, options `+10 CHF Genève Ville` et `−10% Véhicule électrique`, plus calculateur officiel au compteur Police Nyon Région.
-  - **Devis** : tous types de courses (aéroport, ski, longue distance, chauffeur privé, groupes/minibus/bus), envoi WhatsApp ou E-mail SMTP prod.
-  - **Contact** : appel 24/7, WhatsApp direct, e-mail et formulaire de message direct.
-- **Interface Admin Pro (sans aucune modification serveur)** :
-  - Connexion en direct aux `admin.php` en production (`taxiscity.ch` et `taxidrive.ch`).
-  - Vue unifiée ou par marque (`Tous`, `City Taxis`, `Taxi Drive`).
-  - 6 KPIs temps réel, recherche instantanée, filtres période/dates personnalisées/type/statut, regroupement calendrier (Jour, Semaine, Mois, Année).
-  - Mise à jour de statut en direct (`Nouveau`, `Contacté`, `Confirmé`, `Terminé`, `Annulé`), appel/WhatsApp/e-mail/copie en 1 clic et export CSV.
+- **49 communes & hubs (Près de chez vous)** : accès rapide et recherche sur les 48 communes de Nyon & La Côte + Genève Aéroport.
+- **5 onglets fluides** :
+  - **Accueil** : héro City Taxis 24/7, appel/WhatsApp direct, 49 communes, carrousel de flotte (Standard, Mercedes, Van, Minibus, Autocar), services, paiements (TWINT, Apple Pay, Visa/MC, CHF/EUR), avis et FAQ.
+  - **Réserver** : autocomplétion d'adresse Photon/Komoot, inversion départ/destination, numéro de vol conditionnel, sélecteur de véhicule illustré, envoi **WhatsApp** ou **E-mail SMTP prod** (`https://taxiscity.ch/api/submit.php`).
+  - **Forfaits & Calculateur** : 15 zones forfaits Genève Aéroport (GVA) avec options `+10 CHF Genève Ville` et `−10% Véhicule électrique`, plus calculateur officiel Police Nyon Région.
+  - **Devis** : 6 catégories de courses, véhicules jusqu'à 49 places, WhatsApp ou SMTP prod.
+  - **Contact** : centrale 24/7 (`+41 78 719 44 44`), WhatsApp, e-mail et message direct.
 
-## Commandes de build
-
-### Android (APK Release)
-```bash
-flutter pub get
-flutter test
-flutter build apk --release
+## Build & Release (artefact `taxi-mobile-v<version>.apk`)
+```powershell
+.\scripts\release.ps1
 ```
-Sortie : `build/app/outputs/flutter-apk/app-release.apk`
-
-### iOS (sur macOS avec Xcode)
-```bash
-flutter pub get
-flutter build ipa --release
-```
-`ios/Runner/Info.plist` inclut déjà `LSApplicationQueriesSchemes` (`https`, `tel`, `mailto`, `whatsapp`).
+Sortie : `releases/taxi-mobile-v<version>.apk` (tag Git `taxi-mobile-v<version>`).
+Historique complet : [CHANGELOG.md](CHANGELOG.md) et `docs/releases/`.
