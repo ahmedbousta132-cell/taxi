@@ -1,6 +1,7 @@
 <?php
 session_start();
 header('Content-Type: text/html; charset=utf-8');
+require_once __DIR__ . '/api/mail_queue.php';
 
 // Password protection
 $PASSWORD = 'aymen123@';
@@ -21,9 +22,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['password'])) {
     }
 }
 
-// API endpoint for fetching/updating status via AJAX
-$statusFile = __DIR__ . '/api/statuses.json';
 if (isset($_GET['api']) && !empty($_SESSION['admin_auth'])) {
+    $storageDirectory = cityTaxisStorageDirectory();
+    $statusFile = $storageDirectory . '/statuses.json';
+    $legacyStatusFile = __DIR__ . '/api/statuses.json';
+    if (!is_file($statusFile) && is_file($legacyStatusFile)) {
+        $legacyStatuses = json_decode(file_get_contents($legacyStatusFile), true);
+        if (is_array($legacyStatuses)) {
+            cityTaxisWriteJsonAtomically($statusFile, $legacyStatuses);
+        }
+    }
     if ($_GET['api'] === 'update_status' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $input = json_decode(file_get_contents('php://input'), true);
         $id = $input['id'] ?? '';
@@ -75,10 +83,22 @@ if (empty($_SESSION['admin_auth'])) {
     exit;
 }
 
-// Read submissions
+// Read legacy submissions and new private queue records.
+$storageDirectory = cityTaxisStorageDirectory();
 $logFile = __DIR__ . '/api/submissions.log';
 $submissions = [];
+$statusFile = $storageDirectory . '/statuses.json';
+$legacyStatusFile = __DIR__ . '/api/statuses.json';
+if (!is_file($statusFile) && is_file($legacyStatusFile)) {
+    $legacyStatuses = json_decode(file_get_contents($legacyStatusFile), true);
+    if (is_array($legacyStatuses)) {
+        cityTaxisWriteJsonAtomically($statusFile, $legacyStatuses);
+    }
+}
 $statuses = file_exists($statusFile) ? json_decode(file_get_contents($statusFile), true) : [];
+if (!is_array($statuses)) {
+    $statuses = [];
+}
 
 if (file_exists($logFile)) {
     $content = file_get_contents($logFile);
@@ -97,6 +117,14 @@ if (file_exists($logFile)) {
             $idx++;
         }
     }
+}
+foreach (glob($storageDirectory . '/*.json') as $bookingFile) {
+    $json = json_decode(file_get_contents($bookingFile), true);
+    if (!is_array($json) || empty($json['id']) || empty($json['data'])) {
+        continue;
+    }
+    $json['status'] = $statuses[$json['id']] ?? 'Nouveau';
+    $submissions[] = $json;
 }
 $submissions = array_reverse($submissions);
 $host = $_SERVER['HTTP_HOST'] ?? 'Taxi Dashboard';

@@ -6,3 +6,14 @@ test_email_preview.html
 *.pyc
 __pycache__/
 .DS_Store
+
+# Production secrets and runtime logs/state (never commit)
+deploy/citytaxis/api/submissions.log
+deploy/citytaxis/api/statuses.json
+deploy/citytaxis/api/private/mail-config.php
+deploy/citytaxis/api/private/delivery.log
+deploy/citytaxis/api/private/*.json
+deploy/citytaxis/api/private/*.lock
+deploy/taxidrive/api/config.php
+deploy/taxidrive/api/submissions.log
+deploy/taxidrive/api/statuses.json

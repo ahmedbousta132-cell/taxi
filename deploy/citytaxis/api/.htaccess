@@ -1,0 +1,3 @@
+<FilesMatch "^(submissions\.log|statuses\.json|delivery\.log)$">
+  Require all denied
+</FilesMatch>

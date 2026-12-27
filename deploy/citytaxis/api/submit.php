@@ -15,6 +15,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+require_once __DIR__ . '/mail_queue.php';
+
 $input = file_get_contents('php://input');
 $data = json_decode($input, true);
 if (!$data) {
@@ -46,9 +48,10 @@ $themeColor = $isTaxiDrive ? '#d4af37' : '#e8c88a';
 $bgDark = '#08080a';
 
 // 3. Unified Gmail Account for all requests (City Taxis & Taxi Drive)
-$smtpUser = 'swisstaxibooking@gmail.com';
-$smtpPass = 'ciwydhccansupwox';
-$toEmail = 'swisstaxibooking@gmail.com';
+$mailConfig = cityTaxisMailConfiguration();
+$smtpUser = $mailConfig['user'];
+$smtpPass = $mailConfig['pass'];
+$toEmail = $mailConfig['to'];
 $ccEmail = '';
 
 $type = $data['Type de demande'] ?? 'Réservation';
@@ -144,16 +147,15 @@ $html .= '<tr><td style="background:#f8fafc;padding:3px 8px;border-top:1px solid
 $html .= '</table></body></html>';
 
 // 4. Send via Gmail SSL SMTP directly (port 465)
-function sendGmailSSL($smtpUser, $smtpPass, $toEmail, $subject, $htmlBody, $fromName, $replyTo, $ccEmail) {
+function sendGmailSSL($smtpUser, $smtpPass, $toEmail, $subject, $htmlBody, $fromName, $replyTo, $ccEmail, $smtpHost, $smtpPort) {
     $context = stream_context_create([
         'ssl' => [
-            'verify_peer' => false,
-            'verify_peer_name' => false,
-            'allow_self_signed' => true
+            'verify_peer' => true,
+            'verify_peer_name' => true
         ]
     ]);
 
-    $socket = @stream_socket_client('ssl://smtp.gmail.com:465', $errno, $errstr, 12, STREAM_CLIENT_CONNECT, $context);
+    $socket = @stream_socket_client('ssl://' . $smtpHost . ':' . $smtpPort, $errno, $errstr, 12, STREAM_CLIENT_CONNECT, $context);
     if (!$socket) {
         return ['success' => false, 'error' => "Connection failed: $errstr ($errno)"];
     }
@@ -206,11 +208,43 @@ function sendGmailSSL($smtpUser, $smtpPass, $toEmail, $subject, $htmlBody, $from
     return ['success' => (strpos($dataResp, '250') !== false), 'response' => trim($dataResp)];
 }
 
-$smtpResult = sendGmailSSL($smtpUser, $smtpPass, $toEmail, $subject, $html, $brandName, $clientEmail, $ccEmail);
+$smtpResult = null;
+if ($smtpPass === '') {
+    error_log('Reservation email delivery failed: GMAIL_SMTP_PASS is not configured');
+    http_response_code(503);
+    echo json_encode([
+        'success' => false,
+        'mailSent' => false,
+        'message' => 'The reservation was received, but email delivery is not configured.'
+    ]);
+    exit;
+}
+
+$smtpResult = sendGmailSSL(
+    $smtpUser,
+    $smtpPass,
+    $toEmail,
+    $subject,
+    $html,
+    $brandName,
+    $clientEmail,
+    $ccEmail,
+    $mailConfig['host'],
+    $mailConfig['port']
+);
+if (!$smtpResult['success']) {
+    error_log('Reservation email delivery failed: ' . ($smtpResult['error'] ?? $smtpResult['response'] ?? 'Unknown SMTP error'));
+    http_response_code(502);
+    echo json_encode([
+        'success' => false,
+        'mailSent' => false,
+        'message' => 'The reservation was received, but email delivery failed.'
+    ]);
+    exit;
+}
 
 echo json_encode([
     'success' => true,
-    'smtp' => $smtpResult,
-    'mailSent' => $smtpResult['success'],
+    'mailSent' => true,
     'message' => 'Demande reçue et traitée avec succès.'
 ]);

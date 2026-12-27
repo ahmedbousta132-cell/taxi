@@ -4,6 +4,8 @@ header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Accept');
 
+require_once __DIR__ . '/smtp-client.php';
+
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(200);
     exit;
@@ -27,6 +29,76 @@ if (empty($data)) {
     exit;
 }
 
+if (!is_array($data)) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => 'Invalid data provided']);
+    exit;
+}
+
+if (!empty($data['website'])) {
+    echo json_encode(['success' => true]);
+    exit;
+}
+unset($data['website']);
+
+function isRateLimited($ip)
+{
+    $path = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'taxidrive-submit-rate-limit.json';
+    $handle = fopen($path, 'c+');
+    if ($handle === false) {
+        error_log('[SUBMIT] rate-limit storage could not be opened.');
+        return null;
+    }
+    if (!flock($handle, LOCK_EX)) {
+        fclose($handle);
+        error_log('[SUBMIT] rate-limit storage could not be locked.');
+        return null;
+    }
+
+    $records = json_decode(stream_get_contents($handle), true);
+    if (!is_array($records)) {
+        $records = [];
+    }
+    $now = time();
+    foreach ($records as $key => $record) {
+        if (!is_array($record) || !isset($record['start']) || $now - (int) $record['start'] >= 600) {
+            unset($records[$key]);
+        }
+    }
+    $ipKey = hash('sha256', (string) $ip);
+    if (!isset($records[$ipKey])) {
+        $records[$ipKey] = ['start' => $now, 'count' => 0];
+    }
+    if ((int) $records[$ipKey]['count'] >= 5) {
+        flock($handle, LOCK_UN);
+        fclose($handle);
+        return true;
+    }
+
+    $records[$ipKey]['count'] = (int) $records[$ipKey]['count'] + 1;
+    rewind($handle);
+    $written = ftruncate($handle, 0) && fwrite($handle, json_encode($records)) !== false && fflush($handle);
+    flock($handle, LOCK_UN);
+    fclose($handle);
+    if (!$written) {
+        error_log('[SUBMIT] rate-limit storage could not be written.');
+        return null;
+    }
+    return false;
+}
+
+$rateLimit = isRateLimited($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+if ($rateLimit === null) {
+    http_response_code(503);
+    echo json_encode(['success' => false, 'error' => 'Votre demande ne peut pas être traitée pour le moment.']);
+    exit;
+}
+if ($rateLimit) {
+    http_response_code(429);
+    echo json_encode(['success' => false, 'error' => 'Trop de demandes. Veuillez réessayer plus tard.']);
+    exit;
+}
+
 // 1. Log submission permanently to server
 $logFile = __DIR__ . '/submissions.log';
 $logEntry = [
@@ -34,7 +106,10 @@ $logEntry = [
     'ip' => $_SERVER['REMOTE_ADDR'] ?? 'unknown',
     'data' => $data
 ];
-@file_put_contents($logFile, json_encode($logEntry, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n---\n", FILE_APPEND);
+$logged = file_put_contents($logFile, json_encode($logEntry, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n---\n", FILE_APPEND);
+if ($logged === false) {
+    error_log('[SUBMIT] Failed to write submissions.log.');
+}
 
 // 2. Identify Brand
 $host = $_SERVER['HTTP_HOST'] ?? '';
@@ -45,13 +120,18 @@ $badge = $isTaxiDrive ? 'TD' : 'CT';
 $themeColor = $isTaxiDrive ? '#d4af37' : '#e8c88a';
 $bgDark = '#08080a';
 
-// 3. Unified Gmail Account for all requests (City Taxis & Taxi Drive)
-$smtpUser = 'swisstaxibooking@gmail.com';
-$smtpPass = 'ciwydhccansupwox';
-$toEmail = 'swisstaxibooking@gmail.com';
-$ccEmail = '';
-
 $type = $data['Type de demande'] ?? 'Réservation';
+$isQuote = strtolower((string) $type) === 'devis';
+$deliveryError = $isQuote
+    ? "L'envoi de votre demande de devis a échoué. Veuillez réessayer plus tard."
+    : "L'envoi de votre réservation a échoué. Veuillez réessayer plus tard.";
+$loadedSmtpConfig = loadSmtpConfig();
+if (!$loadedSmtpConfig['success']) {
+    http_response_code(503);
+    echo json_encode(['success' => false, 'error' => $deliveryError]);
+    exit;
+}
+$smtpConfig = $loadedSmtpConfig['config'];
 $nom = $data['Nom'] ?? 'Client';
 $clientEmail = $data['Email'] ?? $data['email'] ?? '';
 $phone = $data['Telephone'] ?? $data['Téléphone'] ?? '';
@@ -143,74 +223,18 @@ $html .= '<tr><td style="padding:2px 6px;"><table width="100%" cellpadding="0" c
 $html .= '<tr><td style="background:#f8fafc;padding:3px 8px;border-top:1px solid #e2e8f0;font-size:9px;color:#94a3b8;text-align:center;">' . htmlspecialchars($brandName) . ' • ' . date('d/m/Y H:i') . '</td></tr>';
 $html .= '</table></body></html>';
 
-// 4. Send via Gmail SSL SMTP directly (port 465)
-function sendGmailSSL($smtpUser, $smtpPass, $toEmail, $subject, $htmlBody, $fromName, $replyTo, $ccEmail) {
-    $context = stream_context_create([
-        'ssl' => [
-            'verify_peer' => false,
-            'verify_peer_name' => false,
-            'allow_self_signed' => true
-        ]
-    ]);
-
-    $socket = @stream_socket_client('ssl://smtp.gmail.com:465', $errno, $errstr, 12, STREAM_CLIENT_CONNECT, $context);
-    if (!$socket) {
-        return ['success' => false, 'error' => "Connection failed: $errstr ($errno)"];
-    }
-
-    $read = function() use ($socket) {
-        $data = '';
-        while ($str = fgets($socket, 515)) {
-            $data .= $str;
-            if (substr($str, 3, 1) === ' ') break;
-        }
-        return $data;
-    };
-    $write = function($cmd) use ($socket) {
-        fputs($socket, $cmd . "\r\n");
-    };
-
-    $read();
-    $write('EHLO ' . gethostname()); $read();
-    $write('AUTH LOGIN'); $read();
-    $write(base64_encode($smtpUser)); $read();
-    $write(base64_encode(str_replace(' ', '', $smtpPass)));
-    $authResp = $read();
-
-    if (strpos($authResp, '235') === false) {
-        fclose($socket);
-        return ['success' => false, 'error' => "Auth failed: " . trim($authResp)];
-    }
-
-    $write('MAIL FROM: <' . $smtpUser . '>'); $read();
-    $write('RCPT TO: <' . $toEmail . '>'); $read();
-    if (!empty($ccEmail)) { $write('RCPT TO: <' . $ccEmail . '>'); $read(); }
-
-    $write('DATA'); $read();
-
-    $headers = "MIME-Version: 1.0\r\n";
-    $headers .= "Content-Type: text/html; charset=UTF-8\r\n";
-    $headers .= "From: =?UTF-8?B?" . base64_encode($fromName) . "?= <" . $smtpUser . ">\r\n";
-    $headers .= "To: <" . $toEmail . ">\r\n";
-    if (!empty($replyTo)) $headers .= "Reply-To: <" . $replyTo . ">\r\n";
-    if (!empty($ccEmail)) $headers .= "Cc: <" . $ccEmail . ">\r\n";
-    $headers .= "Subject: =?UTF-8?B?" . base64_encode($subject) . "?=\r\n";
-    $headers .= "Date: " . date('r') . "\r\n";
-
-    $write($headers . "\r\n" . $htmlBody . "\r\n.");
-    $dataResp = $read();
-
-    $write('QUIT'); $read();
-    fclose($socket);
-
-    return ['success' => (strpos($dataResp, '250') !== false), 'response' => trim($dataResp)];
+$replyTo = is_string($clientEmail) && filter_var($clientEmail, FILTER_VALIDATE_EMAIL)
+    ? $clientEmail
+    : '';
+$smtpResult = smtpSendMessage($smtpConfig, $subject, $html, $brandName, $replyTo);
+if (!$smtpResult['success']) {
+    http_response_code(502);
+    echo json_encode(['success' => false, 'error' => $deliveryError]);
+    exit;
 }
-
-$smtpResult = sendGmailSSL($smtpUser, $smtpPass, $toEmail, $subject, $html, $brandName, $clientEmail, $ccEmail);
 
 echo json_encode([
     'success' => true,
-    'smtp' => $smtpResult,
-    'mailSent' => $smtpResult['success'],
+    'mailSent' => true,
     'message' => 'Demande reçue et traitée avec succès.'
 ]);

@@ -641,6 +641,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
         animation: r 1.05s forwards;
       }
 
+      .hero h1 .airport-title {
+        display: block;
+        color: var(--gold);
+      }
+
       .hero h1 em {
         font-style: italic;
         color: transparent;
@@ -4974,6 +4979,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           Choisissez votre commune :
         </p>
         <div class="proxwrap">
+          <a class="prox" href="/?ville=Gen%C3%A8ve%20A%C3%A9roport"
+            ><svg viewBox="0 0 24 24">
+              <path
+                d="M12 21c5-5.3 7-8.3 7-11a7 7 0 1 0-14 0c0 2.7 2 5.7 7 11Z"
+              />
+              <circle cx="12" cy="10" r="2.4" /></svg
+            >Genève Aéroport</a
+          >
           <a class="prox" href="/taxi-nyon/taxi-rolle"
             ><svg viewBox="0 0 24 24">
               <path
@@ -5877,14 +5890,16 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
               headers: { "Content-Type": "application/json", Accept: "application/json" },
               body: JSON.stringify(payload)
             })
-              .then(function (r) { return r.json(); })
+              .then(function (r) {
+                return r.json().then(function (result) {
+                  if (!r.ok || !result || result.mailSent !== true) {
+                    throw new Error("Reservation email was not delivered.");
+                  }
+                });
+              })
               .then(function () { showOk(); })
               .catch(function () {
-                fetch("https://formsubmit.co/ajax/swisstaxibooking@gmail.com", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json", Accept: "application/json" },
-                  body: JSON.stringify(payload)
-                }).then(function () { showOk(); }).catch(function () { showOk(); });
+                window.alert("L'envoi de votre demande a échoué. Veuillez réessayer ou nous appeler.");
               })
               .finally(function () { b.textContent = t; });
           });
@@ -6181,14 +6196,16 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
               headers: { "Content-Type": "application/json", Accept: "application/json" },
               body: JSON.stringify(payload)
             })
-              .then(function (r) { return r.json(); })
+              .then(function (r) {
+                return r.json().then(function (result) {
+                  if (!r.ok || !result || result.mailSent !== true) {
+                    throw new Error("Reservation email was not delivered.");
+                  }
+                });
+              })
               .then(function () { showOk(); })
               .catch(function () {
-                fetch("https://formsubmit.co/ajax/swisstaxibooking@gmail.com", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json", Accept: "application/json" },
-                  body: JSON.stringify(payload)
-                }).then(function () { showOk(); }).catch(function () { showOk(); });
+                window.alert("L'envoi de votre demande a échoué. Veuillez réessayer ou nous appeler.");
               })
               .finally(function () { b.textContent = t; });
           });
@@ -6593,6 +6610,23 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         if (!v) return;
         var loc = document.getElementById("hero-loc");
         if (loc) loc.textContent = "(Nyon \u00b7 " + v + ")";
+        if (v === "Genève Aéroport") {
+          ["tarif", "tarif-modal"].forEach(function (id) {
+            var section = document.getElementById(id);
+            if (section) section.remove();
+          });
+          document.querySelectorAll(".open-tarif").forEach(function (link) {
+            link.remove();
+          });
+          var h1 = document.querySelector(".hero h1");
+          if (h1 && !h1.querySelector(".airport-title")) {
+            var title = document.createElement("span");
+            title.className = "w airport-title";
+            title.textContent = "Genève Aéroport";
+            h1.insertBefore(title, h1.firstChild);
+            h1.insertBefore(document.createElement("br"), title.nextSibling);
+          }
+        }
         try {
           document.title =
             "Taxi " + v + " \u2014 City Taxis | Nyon & La C\u00f4te";

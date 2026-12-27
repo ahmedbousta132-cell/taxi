@@ -1,13 +1,7 @@
 <!doctype html>
 <html lang="fr">
   <head>
-<!-- Google Tag Manager -->
-<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-})(window,document,'script','dataLayer','GTM-KKN48NZL');</script>
-<!-- End Google Tag Manager -->
+
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
@@ -2583,10 +2577,13 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   </head>
 
   <body>
-<!-- Google Tag Manager (noscript) -->
-<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KKN48NZL"
-height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-<!-- End Google Tag Manager (noscript) -->
+  
+<script>
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+</script>
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-M5FPCGLP"></script>
+
     <div id="globe"></div>
     <a
       href="https://wa.me/41787194444?text=Bonjour%20Taxi%20Drive%2C%20je%20souhaite%20r%C3%A9server%20une%20course."
@@ -3695,6 +3692,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
               >
               <a href="#" id="d_mail" class="btn btn-a">Envoyer par email</a>
             </div>
+            <p id="d_mail_error" role="alert" aria-live="polite" style="display:none;color:#c0392b"></p>
           </form>
         </div>
         <div class="dv-ok" id="devisOk">
@@ -5129,22 +5127,39 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             var b = this,
               t = b.textContent;
             b.textContent = "Envoi…";
+            var mailError = document.getElementById("d_mail_error");
+            mailError.textContent = "";
+            mailError.style.display = "none";
             window.dataLayer = window.dataLayer || [];
             window.dataLayer.push({ event: "generate_lead", lead_type: "devis", method: "email" });
             var payload = devisFields();
+            function checkMailResponse(response) {
+              if (!response.ok) throw new Error("Email dispatch failed.");
+              return response.json().then(function (result) {
+                if (!result || (result.success !== true && result.success !== "true")) {
+                  throw new Error("Email dispatch was not confirmed.");
+                }
+              });
+            }
             fetch("/api/submit.php", {
               method: "POST",
               headers: { "Content-Type": "application/json", Accept: "application/json" },
               body: JSON.stringify(payload)
             })
-              .then(function (r) { return r.json(); })
-              .then(function () { showOk(); })
+              .then(checkMailResponse)
+              .then(showOk)
               .catch(function () {
                 fetch("https://formsubmit.co/ajax/swisstaxibooking@gmail.com", {
                   method: "POST",
                   headers: { "Content-Type": "application/json", Accept: "application/json" },
                   body: JSON.stringify(payload)
-                }).then(function () { showOk(); }).catch(function () { showOk(); });
+                })
+                  .then(checkMailResponse)
+                  .then(showOk)
+                  .catch(function () {
+                    mailError.textContent = "L’envoi de votre demande de devis a échoué. Veuillez réessayer ou nous contacter par téléphone.";
+                    mailError.style.display = "block";
+                  });
               })
               .finally(function () { b.textContent = t; });
           });
@@ -5537,6 +5552,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         var wa = document.getElementById("b_wa"),
           mail = document.getElementById("b_mail");
         if (!wa && !mail) return;
+        var lastLeadTrackedAt = 0,
+          isEmailSubmitting = false;
         function val(id) {
           var e = document.getElementById(id);
           return e ? e.value.trim() : "";
@@ -5544,6 +5561,68 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         function cc() {
           var s = document.getElementById("b_cc");
           return s ? s.value : "";
+        }
+        function bookingLeadData() {
+          return {
+            email: val("b_email"),
+            countryCode: cc(),
+            phone: val("b_phone"),
+            carType: val("b_veh"),
+          };
+        }
+        function trackTaxiDriveLead(leadMethod, formData) {
+          if (typeof window === "undefined") return false;
+          var now = Date.now();
+          if (now - lastLeadTrackedAt < 1500) return false;
+
+          var countryCode = formData.countryCode || "",
+            rawPhone = (formData.phone || "").trim(),
+            localPhone = rawPhone.replace(/[^\d]/g, ""),
+            phoneE164 = "",
+            phoneFormatted = "";
+          if (localPhone) {
+            if (rawPhone.charAt(0) === "+") {
+              phoneE164 = "+" + localPhone;
+              phoneFormatted = rawPhone;
+            } else {
+              var cleanCountryCode = countryCode.replace(/[^\d]/g, "");
+              phoneE164 = (cleanCountryCode ? "+" + cleanCountryCode : "") + localPhone;
+              phoneFormatted =
+                (countryCode ? countryCode.trim() + " " : "") + rawPhone;
+            }
+          }
+
+          window.dataLayer = window.dataLayer || [];
+          window.dataLayer.push({
+            event: "taxidrive_lead_submit",
+            lead_method: leadMethod,
+            user_data: {
+              email: (formData.email || "").trim().toLowerCase() || undefined,
+              phone: phoneE164 || undefined,
+              phone_formatted: phoneFormatted || undefined,
+            },
+            booking_details: {
+              car_type: (formData.carType || "").trim() || undefined,
+            },
+          });
+          lastLeadTrackedAt = now;
+          return true;
+        }
+        function checkEmailResponse(response) {
+          if (!response.ok) throw new Error("Email dispatch failed.");
+          return response.json().then(function (result) {
+            if (!result || (result.success !== true && result.success !== "true")) {
+              throw new Error("Email dispatch was not confirmed.");
+            }
+          });
+        }
+        function showEmailError() {
+          var status = document.getElementById("b_ok");
+          if (!status) return;
+          status.textContent =
+            "L’envoi de votre réservation a échoué. Veuillez réessayer.";
+          status.style.color = "#c0392b";
+          status.style.display = "block";
         }
         function swissDate() {
           var d = new Date();
@@ -5729,7 +5808,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         }
         if (wa)
           wa.addEventListener("click", function (e) {
-            if (!valid()) {
+            if (isEmailSubmitting || !valid()) {
+              e.preventDefault();
+              return;
+            }
+            var leadData = bookingLeadData();
+            if (!trackTaxiDriveLead("whatsapp", leadData)) {
               e.preventDefault();
               return;
             }
@@ -5743,27 +5827,47 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             if (!valid()) {
               return;
             }
+            if (
+              isEmailSubmitting ||
+              Date.now() - lastLeadTrackedAt < 1500
+            ) {
+              return;
+            }
+            isEmailSubmitting = true;
+            var leadData = bookingLeadData();
+            var status = document.getElementById("b_ok");
+            if (status) status.style.display = "none";
             var b = this,
               t = b.textContent;
             b.textContent = "Envoi…";
-            window.dataLayer = window.dataLayer || [];
-            window.dataLayer.push({ event: "generate_lead", lead_type: "booking", method: "email" });
             var payload = formFields();
             fetch("/api/submit.php", {
               method: "POST",
               headers: { "Content-Type": "application/json", Accept: "application/json" },
               body: JSON.stringify(payload)
             })
-              .then(function (r) { return r.json(); })
-              .then(function () { ok(); })
+              .then(checkEmailResponse)
+              .then(function () {
+                trackTaxiDriveLead("email", leadData);
+                ok();
+              })
               .catch(function () {
                 fetch("https://formsubmit.co/ajax/swisstaxibooking@gmail.com", {
                   method: "POST",
                   headers: { "Content-Type": "application/json", Accept: "application/json" },
                   body: JSON.stringify(payload)
-                }).then(function () { ok(); }).catch(function () { ok(); });
+                })
+                  .then(checkEmailResponse)
+                  .then(function () {
+                    trackTaxiDriveLead("email", leadData);
+                    ok();
+                  })
+                  .catch(showEmailError);
               })
-              .finally(function () { b.textContent = t; });
+              .finally(function () {
+                b.textContent = t;
+                isEmailSubmitting = false;
+              });
           });
       })();
       // ===== date/time auto-format + clamp =====
