@@ -1,0 +1,28 @@
+# Changelog — Swiss Taxi Mobile (`taxi-mobile`)
+
+Toutes les versions notables de l'application mobile Flutter **Swiss Taxi (City Taxis & Taxi Drive)** sont documentées ici, accompagnées de leur tag Git (`taxi-mobile-vX.Y.Z`), de leur artefact (`taxi-mobile-vX.Y.Z.apk` / `.ipa`) et d'une fiche détaillée dans `docs/releases/`.
+
+---
+
+## [taxi-mobile-v1.0.0] — 2026-12-27
+**Build** : `1.0.0+1` · **Plateforme** : Android Release APK (iOS préconfiguré)  
+**Artefact** : `taxi-mobile-v1.0.0.apk` (`53.73 MB`)  
+**Fiche détaillée** : [docs/releases/taxi-mobile-v1.0.0.md](docs/releases/taxi-mobile-v1.0.0.md)
+
+### Ajouté
+- **Double identité de marque en temps réel** :
+  - **City Taxis (`CT`)** : thème sombre Nocturne Luxe (`#060607` / `#E8C88A`, connecté à `https://taxiscity.ch`).
+  - **Taxi Drive (`TD`)** : thème clair Suisse Executive (`#F6F4EF` / `#123047` / `#EBA43C`, connecté à `https://taxidrive.ch`).
+- **Bilingue FR / EN** instantané dans l'en-tête (`FR` / `EN`) avec persistance locale.
+- **Accueil** : héro de marque 24/7 avec visuels officiels, actions rapides (Forfaits, Devis, Appel `+41 78 719 44 44`, WhatsApp), carrousel de flotte (Standard, Premium Mercedes, Van, Minibus 8–16, Autocar 49 places), grille de 6 services, moyens de paiement (TWINT, Apple Pay, Visa/MC, CHF/EUR, Facture Pro), avis clients et FAQ dépliable.
+- **Réserver** : formulaire complet avec autocomplétion d'adresse Photon/Komoot, inversion départ/destination, raccourcis Genève Aéroport & Nyon Gare, champ N° de vol conditionnel, sélecteur de véhicule illustré, mémorisation des coordonnées client, double soumission **WhatsApp** + **E-mail SMTP prod** (`/api/submit.php`).
+- **Forfaits & Calculateur** : 15 zones forfaits Genève Aéroport (GVA) avec recherche de commune, modificateurs `+10 CHF Genève Ville` et `−10% Véhicule électrique`, calculateur officiel au compteur Police Nyon Région, et pré-remplissage en 1 clic vers Réserver.
+- **Devis** : 6 types de courses, Aller simple / Aller-retour, 6 catégories de véhicules jusqu'à 49 places, envoi WhatsApp ou SMTP prod.
+- **Contact** : appel 24/7, WhatsApp, e-mail et formulaire de message direct.
+- **Espace Admin Pro** : connexion live aux deux `admin.php` de production (sans aucune modification serveur), vue unifiée `CT + TD` ou filtrée par marque, 6 KPIs, recherche, filtres période/dates personnalisées/type/statut, regroupement calendrier (Liste/Jour/Semaine/Mois/Année), mise à jour de statut en direct, appel/WhatsApp/e-mail/copie en 1 clic et export CSV.
+- **Outillage Release** : export automatique `taxi-mobile-v<version>.apk` dans Gradle (`android/app/build.gradle.kts`) et script `scripts/release.ps1`.
+
+### Vérifié
+- `flutter analyze` : **0 issue**.
+- `flutter test` : **6/6 tests passés**.
+- Vérification lecture seule des deux endpoints `admin.php` en prod (City Taxis : 99 entrées, Taxi Drive : 50 entrées) sans aucune écriture en prod.

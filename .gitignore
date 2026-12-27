@@ -17,3 +17,8 @@ deploy/citytaxis/api/private/*.lock
 deploy/taxidrive/api/config.php
 deploy/taxidrive/api/submissions.log
 deploy/taxidrive/api/statuses.json
+
+# Mobile release binaries (generated locally per tag, tracked via git tags + markdown release notes)
+mobile_app/releases/*.apk
+mobile_app/releases/*.ipa
+mobile_app/releases/*.aab
