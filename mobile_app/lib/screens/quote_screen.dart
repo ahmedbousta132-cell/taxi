@@ -119,6 +119,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
       'Type de course': _rideCategory,
       'Type de trajet': _tripType,
       'Message': _msgCtrl.text.trim(),
+      'Source': 'Application Mobile',
+      'Canal': 'App Mobile • Devis',
       '_replyto': _emailCtrl.text.trim(),
       '_subject':
           'Nouvelle demande de devis - ${_nameCtrl.text.trim()} ($_formattedDate) - $brandName',

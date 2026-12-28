@@ -4,6 +4,24 @@ Toutes les versions de l'application mobile dédiée **Taxi Admin** (gestion tem
 
 ---
 
+## [taxi-admin-v1.1.0] — 2026-12-28
+**Build** : `1.1.0+2` · **Plateforme** : Android Release APK (iOS préconfiguré)  
+**Artefact** : `taxi-admin-v1.1.0.apk` (`50.20 MB`, SHA-256 `567B8367...9C9DC`)  
+**Fiche détaillée** : [docs/releases/taxi-admin-v1.1.0.md](docs/releases/taxi-admin-v1.1.0.md)
+
+### Ajouté
+- **Navigation 4 onglets** : **Demandes**, **Graphiques**, **Revenus**, **Sites & Villes**.
+- **Graphiques interactifs** (Dark & Light Mode) : évolution demandes / CHF (7j, 30j, 6m, 12m, tout), donut statuts, répartition par canal (Sites Web, App Mobile) et par type (Réservations, Devis, Contacts).
+- **Estimation d'argent gagné (CHF)** : calcul automatique des gains sur les courses réalisées (`Terminé` ou `Confirmé` passé) vs `Confirmé à venir` vs `En attente`, basé sur les 48 communes GVA + stations + A/R + véhicule, avec édition du prix réel encaissé par course.
+- **Statistiques séparées par site & multi-villes** : comparatif `City Taxis` vs `Taxi Drive`, origine des contacts (Sites Web / App Mobile / Page Contact) et classement recherchable par ville avec redirection vers les demandes de la ville.
+- **Recherche avancée** + filtres canal (`🌐 Site Web` / `📱 App Mobile`) et `Contacts` dans l'onglet Demandes.
+
+### Vérifié
+- `flutter analyze` : **0 issue**.
+- `flutter test` : **5/5 tests passés**.
+
+---
+
 ## [taxi-admin-v1.0.0] — 2026-12-27
 **Build** : `1.0.0+1` · **Plateforme** : Android Release APK (iOS préconfiguré)  
 **Artefact** : `taxi-admin-v1.0.0.apk` (`49.32 MB`, SHA-256 `6FFD7475...D1F2`)  

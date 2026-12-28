@@ -133,6 +133,8 @@ class _BookingScreenState extends State<BookingScreen> {
       'Vehicule': _vehicle,
       'Trajet': _tripType,
       'Notes': _notesCtrl.text.trim(),
+      'Source': 'Application Mobile',
+      'Canal': 'App Mobile • Réservation',
       '_replyto': _emailCtrl.text.trim(),
       '_subject':
           'Nouvelle reservation - ${_nameCtrl.text.trim()} ($_formattedDate) - $brandName',

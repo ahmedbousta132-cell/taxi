@@ -4,6 +4,20 @@ Toutes les versions notables de l'application mobile Flutter **Swiss Taxi (City 
 
 ---
 
+## [taxi-mobile-v1.2.0] — 2026-12-28
+**Build** : `1.2.0+3` · **Plateforme** : Android Release APK (iOS préconfiguré)  
+**Artefact** : `taxi-mobile-v1.2.0.apk` (`53.25 MB`, SHA-256 `1749640F...7026`)  
+**Fiche détaillée** : [docs/releases/taxi-mobile-v1.2.0.md](docs/releases/taxi-mobile-v1.2.0.md)
+
+### Ajouté
+- Marquage automatique `"Source": "Application Mobile"` et `"Canal"` sur les formulaires **Réserver**, **Devis** et **Contact** afin de remonter des statistiques séparées par canal dans **Taxi Admin v1.1.0** (sans aucune modification serveur en prod).
+
+### Vérifié
+- `flutter analyze` : **0 issue**.
+- `flutter test` : **5/5 tests passés**.
+
+---
+
 ## [taxi-mobile-v1.1.0] — 2026-12-27
 **Build** : `1.1.0+2` · **Plateforme** : Android Release APK (iOS préconfiguré)  
 **Artefact** : `taxi-mobile-v1.1.0.apk` (`53.25 MB`, SHA-256 `F101214D...85A4`)  

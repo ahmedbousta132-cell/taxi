@@ -56,6 +56,8 @@ class _ContactScreenState extends State<ContactScreen> {
         'Email': _emailCtrl.text.trim(),
         'Sujet': _subjectCtrl.text.trim(),
         'Message': _messageCtrl.text.trim(),
+        'Source': 'Application Mobile',
+        'Canal': 'App Mobile • Page Contact',
         '_replyto': _emailCtrl.text.trim(),
         '_subject': 'Contact - ${_nameCtrl.text.trim()} ($date) - $brandName',
       },

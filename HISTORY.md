@@ -4,6 +4,22 @@ Ce fichier conserve l'historique chronologique complet de toutes les opérations
 
 ---
 
+## 2026-12-28 — Analytics, Graphiques, Revenus & Stats par Site/Ville : `taxi-admin-v1.1.0` & `taxi-mobile-v1.2.0`
+- **Tags Git** : `taxi-admin-v1.1.0` et `taxi-mobile-v1.2.0`
+- **Artefacts Android** :
+  - Admin Pro : `admin_mobile_app/releases/taxi-admin-v1.1.0.apk` (`50.20 MB`, SHA-256 : `567B83670A660EF247532671955427FA567C7283A7E7E9B523280E80A339C9DC`)
+  - Client City Taxis : `mobile_app/releases/taxi-mobile-v1.2.0.apk` (`53.25 MB`, SHA-256 : `1749640F2D823DAA545386C1DBAF4AE0D97FC3FB5FE347AA60BC929D2C337026`)
+- **Fiches détaillées** :
+  - [admin_mobile_app/docs/releases/taxi-admin-v1.1.0.md](admin_mobile_app/docs/releases/taxi-admin-v1.1.0.md) · [admin_mobile_app/CHANGELOG.md](admin_mobile_app/CHANGELOG.md)
+  - [mobile_app/docs/releases/taxi-mobile-v1.2.0.md](mobile_app/docs/releases/taxi-mobile-v1.2.0.md) · [mobile_app/CHANGELOG.md](mobile_app/CHANGELOG.md)
+- **Résumé des réalisations** :
+  - **Taxi Admin (`v1.1.0+2`)** : ajout d'une barre à **4 onglets** (**Demandes**, **Graphiques**, **Revenus**, **Sites & Villes**), recherche enrichie + filtres canal (`Web` / `App Mobile`) & `Contacts`, graphiques d'évolution (demandes & CHF) / donut statuts / canaux / types, moteur d'estimation d'argent gagné en CHF sur courses réalisées (avec édition du prix réel par course), et statistiques séparées par site (`City Taxis` vs `Taxi Drive`), par origine (`Sites Web`, `App Mobile`, `Page Contact`) et par ville (multi-villes City Taxis cliquables).
+  - **City Taxis Client (`v1.2.0+3`)** : marquage automatique `Source: Application Mobile` et `Canal` sur les réservations, devis et messages contact (sans aucune modification serveur en prod).
+  - **Vérifications** : `flutter analyze` (0 issue sur les 2 apps), `flutter test` (`5/5` Client, `5/5` Admin), 2 APK release générés.
+  - **Production VPS 100% intacte**.
+
+---
+
 ## 2026-12-27 — Séparation en 2 Apps : `taxi-mobile-v1.1.0` (Client City Taxis) & `taxi-admin-v1.0.0` (Admin Pro)
 - **Tags Git** : `taxi-mobile-v1.1.0` et `taxi-admin-v1.0.0`
 - **Artefacts Android** :

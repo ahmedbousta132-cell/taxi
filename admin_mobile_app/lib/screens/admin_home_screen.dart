@@ -3,9 +3,13 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/admin_theme.dart';
+import '../core/analytics_engine.dart';
 import '../models/submission.dart';
 import '../services/admin_api_service.dart';
 import '../state/admin_controller.dart';
+import 'charts_tab.dart';
+import 'revenue_tab.dart';
+import 'sites_towns_tab.dart';
 
 class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({super.key, required this.controller});
@@ -23,17 +27,40 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   bool _rememberMe = true;
 
   TaxiSourceBrand? _brandFilter;
+  String _channelFilter = 'all'; // all, web, mobile
   String _period = 'all';
   DateTimeRange? _customRange;
-  String _typeFilter = 'all';
+  String _typeFilter = 'all'; // all, reservation, devis, contact
   String _statusFilter = 'all';
   String _grouping = 'none';
+  int _lastSearchNonce = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_handleControllerEvents);
+  }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_handleControllerEvents);
     _pwdCtrl.dispose();
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  void _handleControllerEvents() {
+    if (widget.controller.searchNonce != _lastSearchNonce) {
+      _lastSearchNonce = widget.controller.searchNonce;
+      setState(() {
+        _searchCtrl.text = widget.controller.pendingSearchQuery ?? '';
+        _brandFilter = widget.controller.pendingBrandFilter;
+        _period = 'all';
+        _typeFilter = 'all';
+        _statusFilter = 'all';
+        _channelFilter = 'all';
+      });
+    }
   }
 
   static int _isoWeekNumber(DateTime date) {
@@ -55,14 +82,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     return widget.controller.submissions.where((item) {
       if (_brandFilter != null && item.brand != _brandFilter) return false;
 
+      if (_channelFilter == 'web' && item.isFromMobileApp) return false;
+      if (_channelFilter == 'mobile' && !item.isFromMobileApp) return false;
+
       if (_typeFilter != 'all') {
-        final t = item.requestType.toLowerCase();
-        if (_typeFilter == 'devis' && !t.contains('devis')) return false;
-        if (_typeFilter == 'contact' && !t.contains('contact')) return false;
-        if (_typeFilter == 'reservation' &&
-            (t.contains('devis') || t.contains('contact'))) {
-          return false;
-        }
+        if (_typeFilter == 'devis' && !item.isQuote) return false;
+        if (_typeFilter == 'contact' && !item.isContact) return false;
+        if (_typeFilter == 'reservation' && !item.isReservation) return false;
       }
 
       if (_statusFilter != 'all' && item.status != _statusFilter) return false;
@@ -100,8 +126,11 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       }
 
       if (q.isNotEmpty) {
+        final town = FareEstimator.detectPrimaryTown(item);
+        final channelLabel =
+            item.isFromMobileApp ? 'application mobile app' : 'site web';
         final hay =
-            '${item.clientName} ${item.phone} ${item.email} ${item.pickupAddress} ${item.pickupCity} ${item.destination} ${item.notes} ${item.status} ${item.timestamp} ${item.requestType}'
+            '${item.clientName} ${item.phone} ${item.email} ${item.pickupAddress} ${item.pickupCity} ${item.destination} $town ${item.notes} ${item.status} ${item.timestamp} ${item.requestType} $channelLabel ${item.brand.name}'
                 .toLowerCase();
         if (!hay.contains(q)) return false;
       }
@@ -155,6 +184,103 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     }
   }
 
+  Future<void> _openEditFareDialog(AdminSubmission sub) async {
+    final p = widget.controller.palette;
+    final s = widget.controller.strings;
+    final current = FareEstimator.estimate(
+      sub,
+      manualOverrides: widget.controller.fareOverrides,
+    );
+    final ctrl = TextEditingController(
+      text: current.amountChf > 0 ? current.amountChf.toStringAsFixed(0) : '',
+    );
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: p.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(
+          s.editRealFare,
+          style: TextStyle(
+            color: p.textPrimary,
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${sub.clientName} · ${sub.pickupCity.isNotEmpty ? sub.pickupCity : FareEstimator.detectPrimaryTown(sub)} → ${sub.destination.isNotEmpty ? sub.destination : '—'}',
+              style: TextStyle(fontSize: 12.5, color: p.textMuted),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              autofocus: true,
+              style: TextStyle(
+                color: p.textPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+              ),
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: p.surfaceSub,
+                suffixText: 'CHF',
+                hintText: '85',
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: p.border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: p.primary, width: 1.5),
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (current.isManualOverride)
+            TextButton(
+              onPressed: () async {
+                Navigator.of(ctx).pop();
+                await widget.controller.setManualFare(sub.id, null);
+              },
+              child: Text(
+                s.resetEstimate,
+                style: const TextStyle(color: Color(0xFFEF4444)),
+              ),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(s.cancel, style: TextStyle(color: p.textMuted)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: p.primary,
+              foregroundColor: p.onPrimary,
+            ),
+            onPressed: () async {
+              final v = double.tryParse(ctrl.text.trim().replaceAll(',', '.'));
+              Navigator.of(ctx).pop();
+              if (v != null && v >= 0) {
+                await widget.controller.setManualFare(sub.id, v);
+              }
+            },
+            child: Text(s.save,
+                style: const TextStyle(fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+  }
+
   Future<void> _doLogin() async {
     final pwd = _pwdCtrl.text.trim();
     if (pwd.isEmpty) return;
@@ -173,7 +299,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         if (!widget.controller.authenticated) {
           return _buildLoginScaffold(p, s);
         }
-        return _buildDashboardScaffold(p, s);
+        return _buildAuthenticatedShell(p, s);
       },
     );
   }
@@ -323,8 +449,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     fillColor: p.surfaceSub,
                     hintText: s.passwordHint,
                     hintStyle: TextStyle(color: p.textMuted),
-                    prefixIcon:
-                        Icon(Icons.lock_outline_rounded, color: p.primaryStrong),
+                    prefixIcon: Icon(Icons.lock_outline_rounded,
+                        color: p.primaryStrong),
                     suffixIcon: IconButton(
                       icon: Icon(
                         _obscurePwd
@@ -409,33 +535,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     );
   }
 
-  Widget _buildDashboardScaffold(AdminPalette p, dynamic s) {
-    final allForKpi = _brandFilter == null
-        ? widget.controller.submissions
-        : widget.controller.submissions
-            .where((x) => x.brand == _brandFilter)
-            .toList();
-    final filtered = _filteredSubmissions();
-    final now = DateTime.now();
-    final curWeek = _isoWeekNumber(now);
-    final todayCount = allForKpi
-        .where((x) => x.parsedDate != null && _isSameDay(x.parsedDate!, now))
-        .length;
-    final weekCount = allForKpi
-        .where((x) =>
-            x.parsedDate != null &&
-            x.parsedDate!.year == now.year &&
-            _isoWeekNumber(x.parsedDate!) == curWeek)
-        .length;
-    final monthCount = allForKpi
-        .where((x) =>
-            x.parsedDate != null &&
-            x.parsedDate!.year == now.year &&
-            x.parsedDate!.month == now.month)
-        .length;
-    final quoteCount = allForKpi.where((x) => x.isQuote).length;
-    final bookCount = allForKpi.length - quoteCount;
+  Widget _buildAuthenticatedShell(AdminPalette p, dynamic s) {
     final newCount = widget.controller.newCount;
+    final filtered = _filteredSubmissions();
 
     return Scaffold(
       backgroundColor: p.scaffoldBg,
@@ -542,6 +644,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             },
           ),
           IconButton(
+            key: const Key('admin_lang_toggle'),
             tooltip: widget.controller.lang.name.toUpperCase(),
             icon: Text(
               widget.controller.lang.name.toUpperCase(),
@@ -561,274 +664,408 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        color: p.primaryStrong,
-        onRefresh: () => widget.controller.refreshSubmissions(),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 40),
-          children: [
-            // Brand Scope Selector (All / City Taxis / Taxi Drive)
-            Row(
+      body: IndexedStack(
+        index: widget.controller.tabIndex,
+        children: [
+          _buildBookingsTab(p, s, filtered),
+          ChartsTab(controller: widget.controller),
+          RevenueTab(
+            controller: widget.controller,
+            onEditFare: _openEditFareDialog,
+          ),
+          SitesTownsTab(controller: widget.controller),
+        ],
+      ),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: p.surface,
+          border: Border(top: BorderSide(color: p.border, width: 0.9)),
+        ),
+        child: NavigationBar(
+          selectedIndex: widget.controller.tabIndex,
+          onDestinationSelected: widget.controller.setTab,
+          backgroundColor: p.surface,
+          indicatorColor: p.accentSoft,
+          elevation: 0,
+          height: 66,
+          destinations: [
+            NavigationDestination(
+              icon: Icon(Icons.list_alt_outlined, color: p.textMuted),
+              selectedIcon: Icon(
+                Icons.list_alt_rounded,
+                color: p.isDark ? p.primary : p.secondary,
+              ),
+              label: s.tabBookings,
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.bar_chart_outlined, color: p.textMuted),
+              selectedIcon: Icon(
+                Icons.bar_chart_rounded,
+                color: p.isDark ? p.primary : p.secondary,
+              ),
+              label: s.tabCharts,
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.payments_outlined, color: p.textMuted),
+              selectedIcon: Icon(
+                Icons.payments_rounded,
+                color: p.isDark ? p.primary : p.secondary,
+              ),
+              label: s.tabRevenue,
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.public_outlined, color: p.textMuted),
+              selectedIcon: Icon(
+                Icons.public_rounded,
+                color: p.isDark ? p.primary : p.secondary,
+              ),
+              label: s.tabSitesTowns,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBookingsTab(
+    AdminPalette p,
+    dynamic s,
+    List<AdminSubmission> filtered,
+  ) {
+    final allForKpi = _brandFilter == null
+        ? widget.controller.submissions
+        : widget.controller.submissions
+            .where((x) => x.brand == _brandFilter)
+            .toList();
+    final now = DateTime.now();
+    final curWeek = _isoWeekNumber(now);
+    final todayCount = allForKpi
+        .where((x) => x.parsedDate != null && _isSameDay(x.parsedDate!, now))
+        .length;
+    final weekCount = allForKpi
+        .where((x) =>
+            x.parsedDate != null &&
+            x.parsedDate!.year == now.year &&
+            _isoWeekNumber(x.parsedDate!) == curWeek)
+        .length;
+    final monthCount = allForKpi
+        .where((x) =>
+            x.parsedDate != null &&
+            x.parsedDate!.year == now.year &&
+            x.parsedDate!.month == now.month)
+        .length;
+    final quoteCount = allForKpi.where((x) => x.isQuote).length;
+    final contactCount = allForKpi.where((x) => x.isContact).length;
+    final bookCount = allForKpi.length - quoteCount - contactCount;
+
+    return RefreshIndicator(
+      color: p.primaryStrong,
+      onRefresh: () => widget.controller.refreshSubmissions(),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 40),
+        children: [
+          // Brand Scope Selector (All / City Taxis / Taxi Drive)
+          Row(
+            children: [
+              _ScopePill(
+                palette: p,
+                label: '${s.all} (${widget.controller.submissions.length})',
+                selected: _brandFilter == null,
+                onTap: () => setState(() => _brandFilter = null),
+              ),
+              const SizedBox(width: 6),
+              _ScopePill(
+                palette: p,
+                label:
+                    'City Taxis (${widget.controller.submissions.where((x) => x.brand == TaxiSourceBrand.cityTaxis).length})',
+                selected: _brandFilter == TaxiSourceBrand.cityTaxis,
+                onTap: () =>
+                    setState(() => _brandFilter = TaxiSourceBrand.cityTaxis),
+              ),
+              const SizedBox(width: 6),
+              _ScopePill(
+                palette: p,
+                label:
+                    'Taxi Drive (${widget.controller.submissions.where((x) => x.brand == TaxiSourceBrand.taxiDrive).length})',
+                selected: _brandFilter == TaxiSourceBrand.taxiDrive,
+                onTap: () =>
+                    setState(() => _brandFilter = TaxiSourceBrand.taxiDrive),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // 6 KPI Cards
+          GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 3,
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 8,
+            childAspectRatio: 1.55,
+            children: [
+              _KpiBox(palette: p, value: '${allForKpi.length}', label: s.total),
+              _KpiBox(palette: p, value: '$todayCount', label: s.today),
+              _KpiBox(palette: p, value: '$weekCount', label: s.week),
+              _KpiBox(palette: p, value: '$monthCount', label: s.month),
+              _KpiBox(palette: p, value: '$bookCount', label: s.bookings),
+              _KpiBox(
+                palette: p,
+                value: '$quoteCount / $contactCount',
+                label: '${s.quotes}/${s.contacts}',
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Search & Advanced Filters Card
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: p.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _ScopePill(
-                  palette: p,
-                  label: '${s.all} (${widget.controller.submissions.length})',
-                  selected: _brandFilter == null,
-                  onTap: () => setState(() => _brandFilter = null),
+                TextField(
+                  controller: _searchCtrl,
+                  onChanged: (_) => setState(() {}),
+                  style: TextStyle(color: p.textPrimary, fontSize: 13.5),
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: p.surfaceSub,
+                    hintText: s.searchHint,
+                    hintStyle: TextStyle(color: p.textMuted, fontSize: 13),
+                    prefixIcon: Icon(Icons.search_rounded,
+                        color: p.primaryStrong, size: 19),
+                    suffixIcon: _searchCtrl.text.isNotEmpty
+                        ? IconButton(
+                            icon: Icon(Icons.close_rounded,
+                                size: 17, color: p.textMuted),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              setState(() {});
+                            },
+                          )
+                        : null,
+                    isDense: true,
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: p.border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: p.primary),
+                    ),
+                  ),
                 ),
-                const SizedBox(width: 6),
-                _ScopePill(
-                  palette: p,
-                  label:
-                      'City Taxis (${widget.controller.submissions.where((x) => x.brand == TaxiSourceBrand.cityTaxis).length})',
-                  selected: _brandFilter == TaxiSourceBrand.cityTaxis,
-                  onTap: () =>
-                      setState(() => _brandFilter = TaxiSourceBrand.cityTaxis),
+                const SizedBox(height: 10),
+
+                // Period chips
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _FilterChipPill(
+                        palette: p,
+                        label: s.all,
+                        selected: _period == 'all',
+                        onTap: () => setState(() => _period = 'all'),
+                      ),
+                      _FilterChipPill(
+                        palette: p,
+                        label: s.today,
+                        selected: _period == 'today',
+                        onTap: () => setState(() => _period = 'today'),
+                      ),
+                      _FilterChipPill(
+                        palette: p,
+                        label: s.yesterday,
+                        selected: _period == 'yesterday',
+                        onTap: () => setState(() => _period = 'yesterday'),
+                      ),
+                      _FilterChipPill(
+                        palette: p,
+                        label: s.week,
+                        selected: _period == 'week',
+                        onTap: () => setState(() => _period = 'week'),
+                      ),
+                      _FilterChipPill(
+                        palette: p,
+                        label: s.month,
+                        selected: _period == 'month',
+                        onTap: () => setState(() => _period = 'month'),
+                      ),
+                      _FilterChipPill(
+                        palette: p,
+                        label: s.year,
+                        selected: _period == 'year',
+                        onTap: () => setState(() => _period = 'year'),
+                      ),
+                      _FilterChipPill(
+                        palette: p,
+                        label: _period == 'custom' && _customRange != null
+                            ? '${DateFormat('dd/MM').format(_customRange!.start)}–${DateFormat('dd/MM').format(_customRange!.end)}'
+                            : s.customDates,
+                        selected: _period == 'custom',
+                        onTap: _pickCustomRange,
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(width: 6),
-                _ScopePill(
-                  palette: p,
-                  label:
-                      'Taxi Drive (${widget.controller.submissions.where((x) => x.brand == TaxiSourceBrand.taxiDrive).length})',
-                  selected: _brandFilter == TaxiSourceBrand.taxiDrive,
-                  onTap: () =>
-                      setState(() => _brandFilter = TaxiSourceBrand.taxiDrive),
+                const SizedBox(height: 8),
+
+                // Type & Channel chips
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _FilterChipPill(
+                        palette: p,
+                        label: s.all,
+                        selected: _typeFilter == 'all',
+                        onTap: () => setState(() => _typeFilter = 'all'),
+                      ),
+                      _FilterChipPill(
+                        palette: p,
+                        label: s.bookings,
+                        selected: _typeFilter == 'reservation',
+                        onTap: () =>
+                            setState(() => _typeFilter = 'reservation'),
+                      ),
+                      _FilterChipPill(
+                        palette: p,
+                        label: s.quotes,
+                        selected: _typeFilter == 'devis',
+                        onTap: () => setState(() => _typeFilter = 'devis'),
+                      ),
+                      _FilterChipPill(
+                        palette: p,
+                        label: s.contacts,
+                        selected: _typeFilter == 'contact',
+                        onTap: () => setState(() => _typeFilter = 'contact'),
+                      ),
+                      const SizedBox(width: 8),
+                      _FilterChipPill(
+                        palette: p,
+                        label: '🌐 ${s.webChannel}',
+                        selected: _channelFilter == 'web',
+                        accentSecondary: true,
+                        onTap: () => setState(() => _channelFilter =
+                            _channelFilter == 'web' ? 'all' : 'web'),
+                      ),
+                      _FilterChipPill(
+                        palette: p,
+                        label: '📱 ${s.mobileChannel}',
+                        selected: _channelFilter == 'mobile',
+                        accentSecondary: true,
+                        onTap: () => setState(() => _channelFilter =
+                            _channelFilter == 'mobile' ? 'all' : 'mobile'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+
+                // Status & Grouping bar
+                Row(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            ...['all', ...AdminSubmission.allStatuses].map(
+                              (st) => _FilterChipPill(
+                                palette: p,
+                                label: st == 'all' ? 'Statut: ${s.all}' : st,
+                                selected: _statusFilter == st,
+                                onTap: () => setState(() => _statusFilter = st),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            _FilterChipPill(
+                              palette: p,
+                              label: s.groupList,
+                              selected: _grouping == 'none',
+                              accentSecondary: true,
+                              onTap: () => setState(() => _grouping = 'none'),
+                            ),
+                            _FilterChipPill(
+                              palette: p,
+                              label: s.groupDay,
+                              selected: _grouping == 'day',
+                              accentSecondary: true,
+                              onTap: () => setState(() => _grouping = 'day'),
+                            ),
+                            _FilterChipPill(
+                              palette: p,
+                              label: s.groupWeek,
+                              selected: _grouping == 'week',
+                              accentSecondary: true,
+                              onTap: () => setState(() => _grouping = 'week'),
+                            ),
+                            _FilterChipPill(
+                              palette: p,
+                              label: s.groupMonth,
+                              selected: _grouping == 'month',
+                              accentSecondary: true,
+                              onTap: () => setState(() => _grouping = 'month'),
+                            ),
+                            _FilterChipPill(
+                              palette: p,
+                              label: s.groupYear,
+                              selected: _grouping == 'year',
+                              accentSecondary: true,
+                              onTap: () => setState(() => _grouping = 'year'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${filtered.length}',
+                      style: TextStyle(
+                        color: p.primaryStrong,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+          ),
+          const SizedBox(height: 12),
 
-            // 6 KPI Cards
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 3,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-              childAspectRatio: 1.55,
-              children: [
-                _KpiBox(palette: p, value: '${allForKpi.length}', label: s.total),
-                _KpiBox(palette: p, value: '$todayCount', label: s.today),
-                _KpiBox(palette: p, value: '$weekCount', label: s.week),
-                _KpiBox(palette: p, value: '$monthCount', label: s.month),
-                _KpiBox(palette: p, value: '$bookCount', label: s.bookings),
-                _KpiBox(palette: p, value: '$quoteCount', label: s.quotes),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            // Search & Filter Card
+          if (widget.controller.loading &&
+              widget.controller.submissions.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(40),
+              child: Center(
+                child: CircularProgressIndicator(color: p.primaryStrong),
+              ),
+            )
+          else if (filtered.isEmpty)
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(32),
               decoration: BoxDecoration(
                 color: p.surface,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: p.border),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: _searchCtrl,
-                    onChanged: (_) => setState(() {}),
-                    style: TextStyle(color: p.textPrimary, fontSize: 13.5),
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: p.surfaceSub,
-                      hintText: s.searchHint,
-                      hintStyle: TextStyle(color: p.textMuted, fontSize: 13),
-                      prefixIcon: Icon(Icons.search_rounded,
-                          color: p.primaryStrong, size: 19),
-                      isDense: true,
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide(color: p.border),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide(color: p.primary),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _FilterChipPill(
-                          palette: p,
-                          label: s.all,
-                          selected: _period == 'all',
-                          onTap: () => setState(() => _period = 'all'),
-                        ),
-                        _FilterChipPill(
-                          palette: p,
-                          label: s.today,
-                          selected: _period == 'today',
-                          onTap: () => setState(() => _period = 'today'),
-                        ),
-                        _FilterChipPill(
-                          palette: p,
-                          label: s.yesterday,
-                          selected: _period == 'yesterday',
-                          onTap: () => setState(() => _period = 'yesterday'),
-                        ),
-                        _FilterChipPill(
-                          palette: p,
-                          label: s.week,
-                          selected: _period == 'week',
-                          onTap: () => setState(() => _period = 'week'),
-                        ),
-                        _FilterChipPill(
-                          palette: p,
-                          label: s.month,
-                          selected: _period == 'month',
-                          onTap: () => setState(() => _period = 'month'),
-                        ),
-                        _FilterChipPill(
-                          palette: p,
-                          label: s.year,
-                          selected: _period == 'year',
-                          onTap: () => setState(() => _period = 'year'),
-                        ),
-                        _FilterChipPill(
-                          palette: p,
-                          label: _period == 'custom' && _customRange != null
-                              ? '${DateFormat('dd/MM').format(_customRange!.start)}–${DateFormat('dd/MM').format(_customRange!.end)}'
-                              : s.customDates,
-                          selected: _period == 'custom',
-                          onTap: _pickCustomRange,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _FilterChipPill(
-                          palette: p,
-                          label: s.all,
-                          selected: _typeFilter == 'all',
-                          onTap: () => setState(() => _typeFilter = 'all'),
-                        ),
-                        _FilterChipPill(
-                          palette: p,
-                          label: s.bookings,
-                          selected: _typeFilter == 'reservation',
-                          onTap: () =>
-                              setState(() => _typeFilter = 'reservation'),
-                        ),
-                        _FilterChipPill(
-                          palette: p,
-                          label: s.quotes,
-                          selected: _typeFilter == 'devis',
-                          onTap: () => setState(() => _typeFilter = 'devis'),
-                        ),
-                        const SizedBox(width: 8),
-                        ...['all', ...AdminSubmission.allStatuses].map(
-                          (st) => _FilterChipPill(
-                            palette: p,
-                            label: st == 'all' ? 'Statut: ${s.all}' : st,
-                            selected: _statusFilter == st,
-                            accentSecondary: true,
-                            onTap: () => setState(() => _statusFilter = st),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              _FilterChipPill(
-                                palette: p,
-                                label: s.groupList,
-                                selected: _grouping == 'none',
-                                accentSecondary: true,
-                                onTap: () => setState(() => _grouping = 'none'),
-                              ),
-                              _FilterChipPill(
-                                palette: p,
-                                label: s.groupDay,
-                                selected: _grouping == 'day',
-                                accentSecondary: true,
-                                onTap: () => setState(() => _grouping = 'day'),
-                              ),
-                              _FilterChipPill(
-                                palette: p,
-                                label: s.groupWeek,
-                                selected: _grouping == 'week',
-                                accentSecondary: true,
-                                onTap: () => setState(() => _grouping = 'week'),
-                              ),
-                              _FilterChipPill(
-                                palette: p,
-                                label: s.groupMonth,
-                                selected: _grouping == 'month',
-                                accentSecondary: true,
-                                onTap: () =>
-                                    setState(() => _grouping = 'month'),
-                              ),
-                              _FilterChipPill(
-                                palette: p,
-                                label: s.groupYear,
-                                selected: _grouping == 'year',
-                                accentSecondary: true,
-                                onTap: () => setState(() => _grouping = 'year'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '${filtered.length}',
-                        style: TextStyle(
-                          color: p.primaryStrong,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 13.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+              child: Text(
+                s.noResults,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: p.textMuted),
               ),
-            ),
-            const SizedBox(height: 12),
-
-            if (widget.controller.loading &&
-                widget.controller.submissions.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(40),
-                child: Center(
-                  child: CircularProgressIndicator(color: p.primaryStrong),
-                ),
-              )
-            else if (filtered.isEmpty)
-              Container(
-                padding: const EdgeInsets.all(32),
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: p.border),
-                ),
-                child: Text(
-                  s.noResults,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: p.textMuted),
-                ),
-              )
-            else
-              ..._buildSubmissionWidgets(p, filtered),
-          ],
-        ),
+            )
+          else
+            ..._buildSubmissionWidgets(p, filtered),
+        ],
       ),
     );
   }
@@ -916,6 +1153,11 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final s = widget.controller.strings;
     final isCity = sub.brand == TaxiSourceBrand.cityTaxis;
     final statusCol = _statusColor(sub.status);
+    final fare = FareEstimator.estimate(
+      sub,
+      manualOverrides: widget.controller.fareOverrides,
+    );
+    final completed = sub.isCompletedRide();
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -947,7 +1189,32 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 5),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                decoration: BoxDecoration(
+                  color: sub.isFromMobileApp
+                      ? const Color(0x2622C55E)
+                      : p.surfaceSub,
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(
+                    color: sub.isFromMobileApp
+                        ? const Color(0xFF22C55E)
+                        : p.border,
+                  ),
+                ),
+                child: Text(
+                  sub.isFromMobileApp ? '📱 APP' : '🌐 WEB',
+                  style: TextStyle(
+                    color: sub.isFromMobileApp
+                        ? const Color(0xFF16A34A)
+                        : p.textMuted,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 5),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
@@ -958,19 +1225,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   sub.requestType.toUpperCase(),
                   style: TextStyle(
                     color: p.isDark ? p.primary : p.secondary,
-                    fontSize: 10,
+                    fontSize: 9.8,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  sub.timestamp,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: p.textMuted, fontSize: 10.5),
-                ),
-              ),
+              const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 decoration: BoxDecoration(
@@ -1013,16 +1273,81 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Text(
-            sub.clientName,
-            style: TextStyle(
-              color: p.textPrimary,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-            ),
+          const SizedBox(height: 8),
+
+          // Name + Timestamp + Tappable CHF Estimation Pill
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      sub.clientName,
+                      style: TextStyle(
+                        color: p.textPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      sub.timestamp,
+                      style: TextStyle(color: p.textMuted, fontSize: 10.8),
+                    ),
+                  ],
+                ),
+              ),
+              if (!sub.isContact && sub.status != 'Annulé')
+                InkWell(
+                  onTap: () => _openEditFareDialog(sub),
+                  borderRadius: BorderRadius.circular(9),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: completed
+                          ? const Color(0x2422C55E)
+                          : p.accentSoft,
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(
+                        color: completed
+                            ? const Color(0xFF22C55E)
+                            : p.primary.withValues(alpha: 0.55),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${fare.isManualOverride ? '' : '~ '}${fare.amountChf.round()} CHF',
+                          style: TextStyle(
+                            fontSize: 12.2,
+                            fontWeight: FontWeight.w900,
+                            color: completed
+                                ? const Color(0xFF16A34A)
+                                : (p.isDark ? p.primary : p.secondary),
+                          ),
+                        ),
+                        Text(
+                          completed
+                              ? s.completedRideTag
+                              : (fare.isManualOverride
+                                  ? s.realPriceTag
+                                  : s.estimatedTag),
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: p.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 8),
+
           Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -1129,6 +1454,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   label: s.t('Vol', 'Flight'),
                   value: sub.flight,
                 ),
+              if (sub.subject.isNotEmpty)
+                _DetailChip(
+                  palette: p,
+                  label: s.t('Sujet', 'Subject'),
+                  value: sub.subject,
+                ),
               if (sub.notes.isNotEmpty)
                 _DetailChip(palette: p, label: 'Notes', value: sub.notes),
             ],
@@ -1209,7 +1540,7 @@ class _KpiBox extends StatelessWidget {
             value,
             style: TextStyle(
               color: palette.isDark ? palette.primary : palette.secondary,
-              fontSize: 20,
+              fontSize: 18,
               fontWeight: FontWeight.w900,
             ),
           ),
@@ -1220,7 +1551,7 @@ class _KpiBox extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: palette.textMuted,
-              fontSize: 9.5,
+              fontSize: 9.2,
               fontWeight: FontWeight.w800,
             ),
           ),
