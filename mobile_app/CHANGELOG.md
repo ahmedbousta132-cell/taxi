@@ -4,6 +4,21 @@ Toutes les versions notables de l'application mobile Flutter **Swiss Taxi (City 
 
 ---
 
+## [taxi-mobile-v1.3.0] — 2026-12-28
+**Build** : `1.3.0+4` · **Plateforme** : Android Release APK + icônes iOS complètes  
+**Artefact** : `taxi-mobile-v1.3.0.apk` (`53.63 MB`, SHA-256 `9F857629...B4F4`)  
+**Fiche détaillée** : [docs/releases/taxi-mobile-v1.3.0.md](docs/releases/taxi-mobile-v1.3.0.md)
+
+### Ajouté / Modifié
+- **Logo officiel médaillon or `CT`** inspiré du médaillon de référence (dégradé or champagne, anneau bronze foncé, monogramme serif `CT`).
+- Génération complète des icônes **Android** (5 densités + **Adaptive Icons** API 26+), **iOS** (15 tailles `AppIcon.appiconset`) et intégration du logo dans l'en-tête de l'application (`BrandHeader`).
+
+### Vérifié
+- `flutter analyze` : **0 issue**.
+- `flutter test` : **5/5 tests passés**.
+
+---
+
 ## [taxi-mobile-v1.2.0] — 2026-12-28
 **Build** : `1.2.0+3` · **Plateforme** : Android Release APK (iOS préconfiguré)  
 **Artefact** : `taxi-mobile-v1.2.0.apk` (`53.25 MB`, SHA-256 `1749640F...7026`)  

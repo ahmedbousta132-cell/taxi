@@ -4,6 +4,21 @@ Toutes les versions de l'application mobile dédiée **Taxi Admin** (gestion tem
 
 ---
 
+## [taxi-admin-v1.2.0] — 2026-12-28
+**Build** : `1.2.0+3` · **Plateforme** : Android Release APK + icônes iOS complètes  
+**Artefact** : `taxi-admin-v1.2.0.apk` (`50.84 MB`, SHA-256 `B65416CE...337B`)  
+**Fiche détaillée** : [docs/releases/taxi-admin-v1.2.0.md](docs/releases/taxi-admin-v1.2.0.md)
+
+### Ajouté / Modifié
+- **Logo officiel médaillon inversé obsidienne & or `TA ADMIN`** assorti au logo client City Taxis tout en restant instantanément reconnaissable sur l'écran d'accueil.
+- Génération complète des icônes **Android** (5 densités + **Adaptive Icons** API 26+), **iOS** (15 tailles `AppIcon.appiconset`) et intégration du logo sur l'écran de connexion et l'en-tête (`AppBar`).
+
+### Vérifié
+- `flutter analyze` : **0 issue**.
+- `flutter test` : **5/5 tests passés**.
+
+---
+
 ## [taxi-admin-v1.1.0] — 2026-12-28
 **Build** : `1.1.0+2` · **Plateforme** : Android Release APK (iOS préconfiguré)  
 **Artefact** : `taxi-admin-v1.1.0.apk` (`50.20 MB`, SHA-256 `567B8367...9C9DC`)  

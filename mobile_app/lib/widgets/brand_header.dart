@@ -25,26 +25,39 @@ class BrandHeader extends StatelessWidget {
         bottom: false,
         child: Row(
           children: [
-            // City Taxis Emblem & Brand Title
+            // City Taxis Official Medallion Logo
             Container(
-              width: 36,
-              height: 36,
+              width: 38,
+              height: 38,
               decoration: BoxDecoration(
-                color: isDark ? p.primary : p.secondary,
-                borderRadius: BorderRadius.circular(11),
+                shape: BoxShape.circle,
                 border: Border.all(
-                  color: p.primary.withValues(alpha: 0.7),
-                  width: 1.2,
+                  color: p.primary.withValues(alpha: 0.75),
+                  width: 1.3,
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: p.primary.withValues(alpha: 0.22),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
-              alignment: Alignment.center,
-              child: Text(
-                BrandPalette.shortBadge,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.5,
-                  color: isDark ? p.onPrimary : p.primary,
+              clipBehavior: Clip.antiAlias,
+              child: Image.asset(
+                'assets/images/app_logo.png',
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(
+                  color: isDark ? p.primary : p.secondary,
+                  alignment: Alignment.center,
+                  child: Text(
+                    BrandPalette.shortBadge,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w900,
+                      color: isDark ? p.onPrimary : p.primary,
+                    ),
+                  ),
                 ),
               ),
             ),

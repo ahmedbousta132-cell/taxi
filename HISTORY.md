@@ -4,6 +4,22 @@ Ce fichier conserve l'historique chronologique complet de toutes les opérations
 
 ---
 
+## 2026-12-28 — Logos Officiels Médaillon Or/Obsidienne : `taxi-mobile-v1.3.0` & `taxi-admin-v1.2.0`
+- **Tags Git** : `taxi-mobile-v1.3.0` et `taxi-admin-v1.2.0`
+- **Artefacts Android** :
+  - Client City Taxis : `mobile_app/releases/taxi-mobile-v1.3.0.apk` (`53.63 MB`, SHA-256 : `9F8576296ABA4B31CD35130D0B33928B2C51FCBA78CC71C0CC1D01D82340B4F4`)
+  - Admin Pro : `admin_mobile_app/releases/taxi-admin-v1.2.0.apk` (`50.84 MB`, SHA-256 : `B65416CE981DA9DCE8FC8B6D43D929AB45E9708FC1A4211089B886290B2C337B`)
+- **Fiches détaillées** :
+  - [mobile_app/docs/releases/taxi-mobile-v1.3.0.md](mobile_app/docs/releases/taxi-mobile-v1.3.0.md) · [mobile_app/CHANGELOG.md](mobile_app/CHANGELOG.md)
+  - [admin_mobile_app/docs/releases/taxi-admin-v1.2.0.md](admin_mobile_app/docs/releases/taxi-admin-v1.2.0.md) · [admin_mobile_app/CHANGELOG.md](admin_mobile_app/CHANGELOG.md)
+- **Résumé des réalisations** :
+  - Création d'un duo de logos inspirés du médaillon doré `TD` : **City Taxis (`CT`)** en médaillon or champagne & bronze foncé, et **Taxi Admin (`TA ADMIN`)** en version inversée obsidienne & or champagne.
+  - Génération complète pour les deux apps : Android 5 densités + Adaptive Icons (API 26+), iOS 15 tailles (`AppIcon.appiconset`), et intégration directe dans les en-têtes Flutter + écran de connexion Admin.
+  - **Vérifications** : `flutter analyze` (0 issue sur les 2 apps), `flutter test` (`5/5` Client, `5/5` Admin), 2 APK release générés.
+  - **Production VPS 100% intacte**.
+
+---
+
 ## 2026-12-28 — Analytics, Graphiques, Revenus & Stats par Site/Ville : `taxi-admin-v1.1.0` & `taxi-mobile-v1.2.0`
 - **Tags Git** : `taxi-admin-v1.1.0` et `taxi-mobile-v1.2.0`
 - **Artefacts Android** :

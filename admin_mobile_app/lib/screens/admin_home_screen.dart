@@ -311,21 +311,31 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         title: Row(
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              width: 32,
+              height: 32,
               decoration: BoxDecoration(
-                color: p.primary,
-                borderRadius: BorderRadius.circular(6),
+                shape: BoxShape.circle,
+                border: Border.all(color: p.primary, width: 1.2),
               ),
-              child: Text(
-                'PRO',
-                style: TextStyle(
-                  color: p.onPrimary,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w900,
+              clipBehavior: Clip.antiAlias,
+              child: Image.asset(
+                'assets/images/app_logo.png',
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(
+                  color: p.primary,
+                  alignment: Alignment.center,
+                  child: Text(
+                    'TA',
+                    style: TextStyle(
+                      color: p.onPrimary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 9),
             Text(
               s.appTitle,
               style: TextStyle(
@@ -380,6 +390,42 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                Container(
+                  width: 78,
+                  height: 78,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: p.primary.withValues(alpha: 0.75),
+                      width: 2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: p.primary.withValues(alpha: 0.25),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Image.asset(
+                    'assets/images/app_logo.png',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(
+                      color: p.primary,
+                      alignment: Alignment.center,
+                      child: Text(
+                        'TA',
+                        style: TextStyle(
+                          color: p.onPrimary,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 22,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
@@ -546,21 +592,34 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         title: Row(
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              width: 34,
+              height: 34,
               decoration: BoxDecoration(
-                color: p.primary,
-                borderRadius: BorderRadius.circular(6),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: p.primary.withValues(alpha: 0.8),
+                  width: 1.3,
+                ),
               ),
-              child: Text(
-                'PRO',
-                style: TextStyle(
-                  color: p.onPrimary,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w900,
+              clipBehavior: Clip.antiAlias,
+              child: Image.asset(
+                'assets/images/app_logo.png',
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(
+                  color: p.primary,
+                  alignment: Alignment.center,
+                  child: Text(
+                    'TA',
+                    style: TextStyle(
+                      color: p.onPrimary,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 9),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
